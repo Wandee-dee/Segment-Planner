@@ -46,6 +46,8 @@ td.l,th.l{text-align:left}
 td.n{font-family:var(--num)}
 td.over{background:var(--badbg);color:var(--bad);font-weight:600}
 .dialcell{display:flex;align-items:center;gap:6px}
+.tag.soft{border-style:dashed}
+.ahead{flex-basis:100%;background:var(--badbg);color:var(--bad);border-radius:4px;padding:6px 10px;font-weight:500}
 .tag{font-size:11px;border:1px solid var(--accent);color:var(--accent);border-radius:3px;padding:0 4px;margin-left:4px}
 .warn{background:var(--badbg);color:var(--bad);border-radius:4px;padding:8px 10px;margin-bottom:10px}
 details summary{cursor:pointer;font-weight:500}
@@ -107,6 +109,7 @@ details ul{margin:8px 0 0;padding-left:18px;color:var(--mute);font-size:13px}
 <section>
  <h2 id="plantitle">แผน 10 ริง</h2>
  <p id="longnote" class="sub" hidden></p>
+ <p id="ssnote" class="sub" hidden></p>
  <div id="warn" class="warn" hidden></div>
  <div class="scroll" id="planbox"><table><thead><tr><th>ริง</th><th class="l">Segment</th><th class="l">แนวอุโมงค์</th><th>โค้ง H</th><th>โค้ง V</th><th class="l">Key</th><th>ริงให้ H</th><th>ริงให้ V</th><th>หลังประกอบ H</th><th>หลังประกอบ V</th><th class="l" id="lockhead">ล็อก key เอง</th></tr></thead><tbody id="tb"></tbody></table></div>
  <div id="bytype" class="scroll" style="margin-top:10px"></div>
@@ -132,6 +135,8 @@ details ul{margin:8px 0 0;padding-left:18px;color:var(--mute);font-size:13px}
   <li>สัดส่วน RT ตามแผนต่อริง = (1 + ค่าโค้ง H / 60) / 2 เมื่อเปิดคุมสัดส่วน จะยอมให้คลาดแผนได้ 1 ริง</li>
   <li>แผนสมมติว่าหัวเจาะเดินตามแนวพอดี ยังไม่รวมการแก้ด้วย articulation และการให้ตัวของ segment หลังประกอบจริงให้กรอกค่าใหม่ทุกริง</li>
   <li>คู่ริงซ้ำ หมายถึงริงสองแบบที่สลับกันไปมา เมื่อครบจำนวนคู่ที่ตั้งไว้จะเปลี่ยนคู่ ถ้าขัดกับ ±60 จะยึด ±60 ก่อนและติดป้าย “ซ้ำเกิน”</li>
+  <li>เตือนล่วงหน้า 5 ริงก่อนถึงจุด Surface Settlement เป็นข้อความเตือนเท่านั้น ไม่มีผลกับการเลือก key</li>
+  <li>จุด Surface Settlement ใช้เลขริงที่ผู้ใช้ใส่ในไฟล์ Check Surface Settlement (EB, OR11 → OR12 เท่านั้น) ไม่ได้คำนวณจาก chainage เอง</li>
   <li>ยังไม่รวมริง Universal 1.2 ม.</li>
  </ul></details>
 </section>
@@ -174,6 +179,8 @@ const ROUTE={
   type:[[6,170,'A'],[283,296,'A'],[1245,1262,'A'],[1348,1432,'D']],
   agh:[[1,5],[279,283],[296,300],[720,724],[725,729],[1240,1244],[1262,1266],[1428,1432]],
   tpc:[170,242,349,420,491,599,706,741,848,905,991,1098,1205,1312,1383],
+  // จุด Surface Settlement ที่ผู้ใช้ใส่เอง (EB เท่านั้น OR11 → OR12): [ชื่อ, ชนิด, chainage, ริง, 1 = ริงไม่ตรง chainage รอตรวจ]
+  ss:[["TN11-E-024","Array",21183.446,15,0],["TN11-F1-008","Array",21197.745,26,0],["TN11-E-025","Array",21211.393,35,0],["TN11-I074","Point",21248.522,60,0],["TN11-D-043","Array",21284.713,88,0],["TN11-I075","Point",21335.194,124,0],["TN11-D-044","Array",21390.19,163,0],["TN11-I076","Point",21447.39,204,0],["TN11-D-045","Array",21490.175,234,0],["TN11-I077","Point",21548.69,264,0],["TN11-D-046","Array",21593.489,308,0],["TN11-I078","Point",21651.156,349,0],["TN11-D-047","Array",21704.17,387,0],["TN11-I079","Point",21748.508,419,0],["TN11-D-048","Array",21805.666,460,0],["TN11-I080","Point",21852.256,493,0],["TN11-D-049","Array",21904.681,530,0],["TN11-I081","Point",21975.591,567,0],["TN11-D-050","Array",21996.416,596,0],["TN11-I082","Point",22039.191,626,0],["TN11-I083","Array",22052.391,636,0],["TN11-D-051","Array",22091.161,663,0],["TN11-I084","Point",22113.188,679,0],["TN11-E-027","Array",22127.555,689,0],["TN11-F2-007","Array",22141.876,700,0],["TN11-E-028","Array",22155.474,709,0]],
   // [เริ่ม, จบ, 'in'|'c'|'out', R, +1 ขวา / -1 ซ้าย]
   h:[[25,60,'in',200,1],[61,201,'c',200,1],[202,237,'out',200,1],[743,786,'in',200,1],[787,833,'c',200,1],[834,878,'out',200,1],[1176,1225,'c',3700,1],[1251,1268,'in',2600,-1],[1269,1301,'c',2600,-1],[1302,1319,'out',2600,-1],[1406,1422,'in',1600,1],[1423,1432,'c',1600,1]],
   // [เริ่ม, จบ, Rv, +1 โค้งคว่ำ / -1 โค้งหงาย]
@@ -196,7 +203,8 @@ function ringInfo(bound,n){
  }
  for(const s of B.v) if(inR(n,s)){ cv=s[3]*6300*1.4/s[2]; vl=s[3]>0?'คว่ำ':'หงาย'; }
  const t=(B.type.find(x=>inR(n,x))||[0,0,'C'])[2];
- return {type:t,agh:B.agh.some(x=>inR(n,x)),tpc:B.tpc.includes(n),ch:Math.round(ch*10)/10,cv:Math.round(cv*10)/10,hl,vl};
+ const ss=(B.ss||[]).filter(x=>x[3]===n).map(x=>({n:x[0],short:x[0].replace('TN11-',''),t:x[1],ch:x[2],chk:x[4]}));
+ return {ss,type:t,agh:B.agh.some(x=>inR(n,x)),tpc:B.tpc.includes(n),ch:Math.round(ch*10)/10,cv:Math.round(cv*10)/10,hl,vl};
 }
 // ---- ตัววางแผน: 1) เกิน ±60 น้อยที่สุด  2) ผลรวม H²+V² น้อยที่สุด ----
 const excess=x=>Math.max(0,Math.abs(x)-LIMIT-1e-9);
@@ -322,16 +330,24 @@ function sections(b,n){
   return `<tr class="${n>=a&&n<=z?'here':''}"><td class="l">${nm}</td><td class="n">${a}–${z}</td><td class="n">${N}</td><td class="n L">${N-R}</td><td class="n R">${R}</td><td class="l">${Object.entries(ty).map(([t,c])=>t+' '+c).join(', ')}</td></tr>`}).join('')
   +`<tr><td class="l"><b>รวม</b></td><td></td><td class="n"><b>${ROUTE[b].last}</b></td><td class="n L"><b>${ROUTE[b].last-prev}</b></td><td class="n R"><b>${prev}</b></td><td></td></tr>`;
 }
+const AHEAD=5;
+// จุด Surface Settlement ที่อยู่ข้างหน้า 1-5 ริง
+function ssAhead(b,n){const o=[];for(const x of (ROUTE[b].ss||[]))if(x[3]>n&&x[3]-n<=AHEAD)o.push({short:x[0].replace('TN11-',''),d:x[3]-n,ring:x[3],t:x[1],chk:x[4]});return o}
 function show({path,info,curves,head,start,opt,used,man,n0,count}){
+ const bound=$('bound').value;
  const f=path[0],i0=info[0],locking=count<=30;
  $('lockhead').hidden=!locking;$('clear').hidden=!locking;
  $('longnote').hidden=count<=10;$('longnote').textContent='แผนช่วงยาวใช้ดูแนวโน้มและเตรียมจำนวนริง โดยสมมติว่าหัวเจาะเดินตามแนวพอดี เวลาประกอบจริงให้กรอกค่าที่วัดได้แล้วแปลนใหม่'+(locking?'':' (ล็อก key ได้เมื่อช่วงไม่เกิน 30 ริง)');
  $('planbox').classList.toggle('long',count>30);
+ {const L=info.flatMap(r=>(r.ss||[]).map(x=>`R${r.n} ${x.short}${x.chk?' ?':''}`));
+  $('ssnote').hidden=!L.length||count>30;
+  $('ssnote').textContent='จุด Surface Settlement ในช่วงนี้: '+L.join(' · ')+(L.some(t=>t.endsWith('?'))?'  (? = เลขริงไม่ตรงกับ chainage รอตรวจสอบ)':'')}
  $('nexttitle').textContent=`ริงถัดไป R${String(n0).padStart(4,'0')}`;
  $('next').innerHTML=`<div class="dialcell"><span class="bigkey ${f.t}">${name(f.t,f.k)}</span>${dial(f.k,f.t).replace('width="24" height="24"','width="64" height="64"')}</div>
  <div class="stat"><span>Segment</span><b>Type ${i0.type}</b></div>
  <div class="stat"><span>H หลังประกอบ</span><b>${sg(f.h)}</b></div><div class="stat"><span>V หลังประกอบ</span><b>${sg(f.v)}</b></div>
- ${i0.agh?'<span class="tag">AGH</span>':''}${i0.tpc?'<span class="tag">TPC</span>':''}`;
+ ${i0.agh?'<span class="tag">AGH</span>':''}${i0.tpc?'<span class="tag">TPC</span>':''}${(i0.ss||[]).map(x=>`<span class="tag">SS ${x.short}</span>`).join('')}
+ ${(()=>{const w=[...(i0.ss||[]).map(x=>`ริงนี้มีจุด Surface Settlement ${x.n} (${x.t})`),...ssAhead(bound,n0).map(a=>`อีก ${a.d} ริงถึงจุด Surface Settlement ${a.short} (${a.t}) ที่ R${a.ring}${a.chk?' ?':''}`)];return w.length?`<div class="ahead" role="status">${w.join(' · ')}</div>`:''})()}`;
  const over=path.some(p=>Math.abs(p.h)>60.001||Math.abs(p.v)>60.001);
  // ตรวจคู่ซ้ำตลอดแผน
  let ps=pairState(opt.hist),reps=0;
@@ -341,7 +357,7 @@ function show({path,info,curves,head,start,opt,used,man,n0,count}){
  $('tb').innerHTML=path.map((p,i)=>{const r=info[i];
   const sel=`<select data-i="${i}" id="lock${i}" aria-label="ล็อก key ริง ${r.n}"><option value="">อัตโนมัติ</option>${options(prev).map(([t,k])=>`<option value="${t+k}"${locks[i]===t+k?' selected':''}>${name(t,k)}</option>`).join('')}</select>`;
   prev=p.k;
-  return `<tr><td class="n">${r.n}</td><td class="l">${r.type}${r.agh?'<span class="tag">AGH</span>':''}${r.tpc?'<span class="tag">TPC</span>':''}</td>
+  return `<tr><td class="n">${r.n}</td><td class="l">${r.type}${r.agh?'<span class="tag">AGH</span>':''}${r.tpc?'<span class="tag">TPC</span>':''}${(r.ss||[]).map(x=>`<span class="tag">SS ${x.short}${x.chk?' ?':''}</span>`).join('')}${ssAhead(bound,r.n).map(a=>`<span class="tag soft">SS ${a.short} อีก ${a.d}</span>`).join('')}</td>
   <td class="l">${man?'กำหนดเอง':r.hl+(r.vl?' / '+r.vl:'')}</td><td class="n">${sg(r.ch)}</td><td class="n">${sg(r.cv)}</td><td class="l">${keyHtml(p.t,p.k)}${p.over?'<span class="tag">ซ้ำเกิน</span>':''}</td>
   <td class="n">${sg(p.g.h)}</td><td class="n">${sg(p.g.v)}</td>${cell(p.h)}${cell(p.v)}${locking?`<td class="l">${sel}</td>`:''}</tr>`}).join('');
  const nR=path.filter(p=>p.t==='R').length,tR=curves.reduce((s,c)=>s+shareRT(c.ch),0);
@@ -368,8 +384,8 @@ const n1=x=>Math.round(x*10)/10;
 function workbook(){
  const {path,info}=lastPlan,wb=XLSX.utils.book_new();
  const add=(nm,rows,w)=>{const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=w.map(c=>({wch:c}));XLSX.utils.book_append_sheet(wb,ws,nm)};
- add('แผน',[['ริง','Segment','AGH','TPC','แนวอุโมงค์','โค้ง H','โค้ง V','ชนิดริง','Key','ริงให้ H','ริงให้ V','หลังประกอบ H','หลังประกอบ V','หมายเหตุ'],
-  ...path.map((p,i)=>{const r=info[i],ex=Math.abs(p.h)>60.001||Math.abs(p.v)>60.001;return [r.n,r.type,r.agh?'AGH':'',r.tpc?'TPC':'',align(r),r.ch,r.cv,p.t+'T',p.k,n1(p.g.h),n1(p.g.v),n1(p.h),n1(p.v),[ex?'เกิน ±60':'',p.over?'คู่ซ้ำเกิน':''].filter(Boolean).join(', ')]})],[7,9,5,5,30,8,8,8,5,9,9,13,13,16]);
+ add('แผน',[['ริง','Segment','AGH','TPC','Surface Settlement','แนวอุโมงค์','โค้ง H','โค้ง V','ชนิดริง','Key','ริงให้ H','ริงให้ V','หลังประกอบ H','หลังประกอบ V','หมายเหตุ'],
+  ...path.map((p,i)=>{const r=info[i],ex=Math.abs(p.h)>60.001||Math.abs(p.v)>60.001;return [r.n,r.type,r.agh?'AGH':'',r.tpc?'TPC':'',(r.ss||[]).map(x=>x.n+' '+x.t+(x.chk?' (รอตรวจ)':'')).join(', '),align(r),r.ch,r.cv,p.t+'T',p.k,n1(p.g.h),n1(p.g.v),n1(p.h),n1(p.v),[ex?'เกิน ±60':'',p.over?'คู่ซ้ำเกิน':'',...ssAhead($('bound').value,r.n).map(a=>`SS ${a.short} อีก ${a.d} ริง`)].filter(Boolean).join(', ')]})],[7,9,5,5,24,30,8,8,8,5,9,9,13,13,16]);
  const nR=path.filter(p=>p.t==='R').length;
  add('ข้อมูลที่ใช้แปลน',[['วันที่บันทึก',ymd()],['ฝั่ง',$('bound').value],['ช่วงริง',`R${lastPlan.n0} - R${lastPlan.n0+lastPlan.count-1}`],['ริงก่อนหน้า',$('pt').value+'T '+$('pk').value],['H lead (mm)',+$('h').value],['V plumb (mm)',+$('v').value],['ริงก่อน ๆ หน้านั้น',$('hist').value],['คู่ซ้ำไม่เกิน',+$('mp').value||'ไม่จำกัด'],['นับว่าซ้ำเมื่อ',$('pb').selectedOptions[0].text],['คุมสัดส่วน LT/RT',$('bal').checked?'ใช่':'ไม่'],['จำนวน LT',path.length-nR],['จำนวน RT',nR]],[20,32]);
  const sec=[...document.querySelectorAll('#sec tr')].map(tr=>[...tr.cells].map((c,i)=>i>=2&&i<=4?+c.textContent:c.textContent));
@@ -379,7 +395,7 @@ function workbook(){
 const IMG_MAX=100;
 async function picture(){
  const {path,info,n0,count}=lastPlan;try{await document.fonts.ready}catch(e){}
- const cols=[['ริง',60],['Segment',110],['แนวอุโมงค์',230],['ชนิด / Key',130],['H หลัง',90],['V หลัง',90],['หมายเหตุ',90]],W=cols.reduce((s,c)=>s+c[1],0)+40,RH=30,H=130+RH*path.length+50;
+ const cols=[['ริง',60],['Segment',110],['แนวอุโมงค์',230],['ชนิด / Key',130],['H หลัง',90],['V หลัง',90],['หมายเหตุ',230]],W=cols.reduce((s,c)=>s+c[1],0)+40,RH=30,H=130+RH*path.length+50;
  const cv=document.createElement('canvas');cv.width=W*2;cv.height=H*2;const g=cv.getContext('2d');g.scale(2,2);
  const font=(s,w=400)=>g.font=`${w} ${s}px 'IBM Plex Sans Thai',sans-serif`,text=(t,x,y,c='#17201d')=>{g.fillStyle=c;g.fillText(t,x,y)};
  g.fillStyle='#fff';g.fillRect(0,0,W,H);g.textBaseline='middle';
@@ -391,7 +407,7 @@ async function picture(){
   g.strokeStyle='#cdd4d0';g.lineWidth=2;g.beginPath();g.arc(x+10,y,9,0,7);g.stroke();const a=(p.k-1)*22.5*Math.PI/180;g.fillStyle=col;g.beginPath();g.arc(x+10+9*Math.sin(a),y-9*Math.cos(a),3.5,0,7);g.fill();
   font(14,700);text(`${p.t}T ${p.k}`,x+28,y,col);x+=130;
   for(const val of [p.h,p.v]){font(13,500);text(sg(val),x,y,Math.abs(val)>60.001?'#b3261e':'#17201d');x+=90}
-  if(p.over){font(12);text('ซ้ำเกิน',x,y,'#c45a0a')}});
+  const nt=[p.over?'ซ้ำเกิน':'',...(r.ss||[]).map(q=>'SS '+q.short),...ssAhead($('bound').value,r.n).map(a=>`SS ${a.short} อีก ${a.d}`)].filter(Boolean).join('  ');if(nt){font(12);text(nt,x,y,'#c45a0a')}});
  const nR=path.filter(p=>p.t==='R').length;font(14,700);text(`รวม ${path.length} ริง: LT ${path.length-nR} / RT ${nR}`,20,H-26);
  return new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error('blob')),'image/png'));
 }
