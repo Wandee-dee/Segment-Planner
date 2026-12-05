@@ -39,6 +39,8 @@ button{cursor:pointer}button:hover{border-color:var(--accent)}
 [hidden]{display:none!important}
 .L{color:var(--lt)}.R{color:var(--rt)}.U{color:var(--un)}.S{color:var(--mute)}
 .jobs{display:flex;flex-wrap:wrap;gap:10px 24px;border-bottom:1px solid var(--line);padding-bottom:12px}.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.grp>span{font-size:13px;color:var(--mute);margin-right:4px}
+.locked>*:not(header):not(#acct){display:none!important}
+.acct{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:13px;color:var(--mute)}.acct form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.acct input{width:150px}.acct .err{color:var(--bad)}
 .banner{font-size:15px;padding:8px 12px;border-left:4px solid var(--accent);background:var(--panel);border-radius:0 4px 4px 0}
 .jobs button{padding:8px 14px;font-weight:500}.jobs button[aria-pressed=true]{border-color:var(--accent);background:var(--panel);font-weight:700;color:var(--accent)}
 .stat{display:flex;flex-direction:column}.stat b{font:600 20px var(--num)}.stat span{font-size:12px;color:var(--mute)}
@@ -61,6 +63,7 @@ details ul{margin:8px 0 0;padding-left:18px;color:var(--mute);font-size:13px}
 <body>
 <main>
 <header><h1>ORLW Segment Planner</h1><p class="sub" id="jobsub"></p></header>
+<div id="acct" class="acct" hidden></div>
 <p class="sub">ฉบับ 5 ธ.ค. 2569 · เครื่องหมายโค้งดิ่งและทิศโค้งเล็กช่วง OR10 ยังรอยืนยัน ตรวจ key ก่อนประกอบทุกครั้ง</p><nav class="jobs" aria-label="เลือกเส้นทาง">
  <div class="grp"><span>OR11 → Retrieval Shaft</span><button type="button" data-job="rtri" data-bound="EB">EB (TBM1)</button><button type="button" data-job="rtri" data-bound="WB">WB (TBM2)</button></div>
  <div class="grp"><span>OR11 → OR10</span><button type="button" data-job="or10" data-bound="EB">EB (TBM1)</button><button type="button" data-job="or10" data-bound="WB">WB (TBM2)</button></div>
@@ -338,7 +341,7 @@ function render(){
  const m=mode(),my=++run;$('stbox').hidden=m!=='st';$('endbox').hidden=m!=='range';
  fillStations();
  const o={bal:$('bal').checked,man,mode:m};F.forEach(f=>o[f]=$(f).value);saveRoute(RK());o.routes=routes;o.forced=forced;
- try{localStorage.setItem('orlw-plan',JSON.stringify(o))}catch(e){}
+ persist(o);
  const bound=RK(),last=ROUTE[bound].last,n0=parseInt(o.ring,10);
  const bad=!(n0>=1&&n0<=last)||o.h===''||o.v==='';
  if(bad){$('next').innerHTML=`<p>กรอกเลขริง 1–${last} และค่า H, V ให้ครบก่อนครับ</p>`;$('tb').innerHTML='';$('cand').innerHTML='';$('sum').textContent='';$('warn').hidden=true;$('bytype').innerHTML='';$('rangetext').textContent='';sections(bound,n0);return}
@@ -532,7 +535,46 @@ $('clear').onclick=()=>{locks=[];render()};
 $('copy').onclick=()=>{const done=()=>$('copied').textContent='คัดลอกแล้ว';const fail=()=>{$('copied').textContent='คัดลอกไม่ได้ ให้เลือกข้อความในตารางแทน'};
  try{navigator.clipboard.writeText(copyText).then(done,fail)}catch(e){fail()}};
 for(const [a,b,t] of [['jl','jr','h'],['jt','jb','v']])for(const x of [a,b])$(x).addEventListener('input',()=>{if($(a).value!==''&&$(b).value!==''){$(t).value=$(a).value-$(b).value;locks=[];render()}});
+// ---- บัญชีผู้ใช้ + ซิงค์ขึ้นเซิร์ฟเวอร์ (Supabase) ใช้ได้เฉพาะฉบับที่ใส่ URL / key ไว้ ----
+const SB={url:'https://zvmefebqashlaxgassqh.supabase.co',key:'sb_publishable__cBb-cWxLokQqNHD-BGCAA_j1cgaaLx'};
+const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;
+const ser=o=>{const r=Object.assign({},o);delete r.ts;return JSON.stringify(canon(r))};
+let lastSer=ser(saved),curTs=saved.ts||0,syncedTs=saved.ts||0,sess=null,pushT=0,acctMsg='',acctErr=false,pushing=false;
+try{sess=JSON.parse(localStorage.getItem('orlw-sess')||'null')}catch(e){}
+function persist(o){const s=ser(o);if(s!==lastSer){lastSer=s;curTs=Date.now()}o.ts=curTs;
+ try{localStorage.setItem('orlw-plan',JSON.stringify(o))}catch(e){}
+ if(sess&&SB.url&&curTs!==syncedTs){acctMsg='กำลังบันทึกขึ้นเซิร์ฟเวอร์…';acctErr=false;acctUI();clearTimeout(pushT);pushT=setTimeout(()=>flush(o),1500)}}
+async function sb(path,{method='GET',body,token,prefer}={}){const h={apikey:SB.key,'Content-Type':'application/json'};if(token)h.Authorization='Bearer '+token;if(prefer)h.Prefer=prefer;
+ const r=await fetch(SB.url+path,{method,headers:h,body:body?JSON.stringify(body):undefined});const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}
+ if(!r.ok){const er=new Error((j&&(j.error_description||j.msg||j.message))||'HTTP '+r.status);er.status=r.status;throw er}return j}
+function setSess(s){sess=s;try{s?localStorage.setItem('orlw-sess',JSON.stringify(s)):localStorage.removeItem('orlw-sess')}catch(e){}}
+const mkSess=(j,user)=>({at:j.access_token,rt:j.refresh_token,exp:Date.now()+Math.max(60,j.expires_in-60)*1000,uid:j.user.id,user});
+async function token(){if(Date.now()<sess.exp)return sess.at;const j=await sb('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:sess.rt}});setSess(mkSess(j,sess.user));return sess.at}
+async function pull(){const r=await sb('/rest/v1/plan_state?select=data&user_id=eq.'+sess.uid,{token:await token()});return r&&r[0]?r[0].data:null}
+async function push(data){await sb('/rest/v1/plan_state?on_conflict=user_id',{method:'POST',token:await token(),prefer:'resolution=merge-duplicates,return=minimal',body:{user_id:sess.uid,data,updated_at:new Date().toISOString()}})}
+const hhmm=()=>new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
+function failed(e){if(e&&(e.status===401||e.status===403)&&!/Invalid login/i.test(e.message||'')){setSess(null);acctMsg='หมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่'}else acctMsg='ซิงค์ไม่สำเร็จ (ค่ายังเซฟในเครื่องนี้) '+(e&&e.message?'· '+e.message:'');acctErr=true;acctUI()}
+async function flush(o){if(!sess||pushing)return;pushing=true;const ts=o.ts;try{await push(o);syncedTs=ts;acctMsg='บันทึกขึ้นเซิร์ฟเวอร์แล้ว '+hhmm();acctErr=false;acctUI()}catch(e){failed(e)}pushing=false}
+async function syncStart(){if(!sess||!SB.url)return;try{const sv=await pull();let loc={};try{loc=JSON.parse(localStorage.getItem('orlw-plan')||'{}')}catch(e){}
+ if(sv&&(sv.ts||0)>(loc.ts||0)){localStorage.setItem('orlw-plan',JSON.stringify(sv));location.reload();return}
+ if(!sv||(loc.ts||0)>(sv.ts||0))await push(loc);syncedTs=loc.ts||0;acctMsg='ซิงค์แล้ว '+hhmm();acctErr=false;acctUI()}catch(e){failed(e)}}
+async function doLogin(u,pw){acctMsg='กำลังเข้าสู่ระบบ…';acctErr=false;acctUI();
+ try{const j=await sb('/auth/v1/token?grant_type=password',{method:'POST',body:{email:u+'@orlw.app',password:pw}});setSess(mkSess(j,u));
+  const sv=await pull();
+  if(sv){localStorage.setItem('orlw-plan',JSON.stringify(sv));location.reload();return}
+  let loc={};try{loc=JSON.parse(localStorage.getItem('orlw-plan')||'{}')}catch(e){}await push(loc);syncedTs=loc.ts||0;acctMsg='เข้าสู่ระบบแล้ว เริ่มเซฟค่าขึ้นเซิร์ฟเวอร์';acctUI()}
+ catch(e){setSess(null);acctMsg=e.status===400?'username หรือรหัสผ่านไม่ถูกต้อง':'เข้าสู่ระบบไม่สำเร็จ · '+(e.message||'');acctErr=true;acctUI()}}
+async function doLogout(){clearTimeout(pushT);try{if(curTs!==syncedTs){const o=JSON.parse(localStorage.getItem('orlw-plan')||'{}');await push(o)}}catch(e){}
+ setSess(null);try{localStorage.removeItem('orlw-plan')}catch(e){}location.reload()}
+function acctUI(){const a=$('acct');if(!SB.url){a.hidden=true;return}a.hidden=false;document.querySelector('main').classList.toggle('locked',!sess);
+ if(sess){a.innerHTML=`<span>ผู้ใช้ <b>${sess.user.replace(/[^a-z0-9]/g,'')}</b></span><span class="${acctErr?'err':''}">${acctMsg}</span><button type="button" id="lo">ออกจากระบบ</button>`;$('lo').onclick=doLogout;return}
+ const keep=a.querySelector('#lu')?.value||'';
+ a.innerHTML=`<form id="lf"><label style="flex-direction:row;gap:6px;align-items:center">username<input id="lu" autocomplete="username" autocapitalize="none" value="${keep.replace(/[^a-z0-9]/g,'')}"></label><label style="flex-direction:row;gap:6px;align-items:center">รหัสผ่าน<input id="lp" type="password" autocomplete="current-password"></label><button type="submit">เข้าสู่ระบบ</button><span class="${acctErr?'err':''}">${acctMsg||'ต้องเข้าสู่ระบบก่อนจึงจะใช้แปลนได้'}</span></form>`;
+ $('lf').onsubmit=ev=>{ev.preventDefault();const u=$('lu').value.trim().toLowerCase(),pw=$('lp').value;if(!/^[a-z0-9]{2,30}$/.test(u)||!pw){acctMsg='กรอก username (ตัวพิมพ์เล็กและตัวเลข) และรหัสผ่าน';acctErr=true;acctUI();return}doLogin(u,pw)}}
+acctUI();
+
 render();
+syncStart();
 </script>
 
 </body>
