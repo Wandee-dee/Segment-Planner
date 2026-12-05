@@ -335,9 +335,9 @@ const AHEAD=5;
 function ssAhead(b,n){const o=[];for(const x of (ROUTE[b].ss||[]))if(x[3]>n&&x[3]-n<=AHEAD)o.push({short:x[0].replace('TN11-',''),d:x[3]-n,ring:x[3],t:x[1],chk:x[4]});return o}
 function show({path,info,curves,head,start,opt,used,man,n0,count}){
  const bound=$('bound').value;
- const f=path[0],i0=info[0],locking=count<=30;
+ const f=path[0],i0=info[0],locking=true;
  $('lockhead').hidden=!locking;$('clear').hidden=!locking;
- $('longnote').hidden=count<=10;$('longnote').textContent='แผนช่วงยาวใช้ดูแนวโน้มและเตรียมจำนวนริง โดยสมมติว่าหัวเจาะเดินตามแนวพอดี เวลาประกอบจริงให้กรอกค่าที่วัดได้แล้วแปลนใหม่'+(locking?'':' (ล็อก key ได้เมื่อช่วงไม่เกิน 30 ริง)');
+ $('longnote').hidden=count<=10;$('longnote').textContent='แผนช่วงยาวใช้ดูแนวโน้มและเตรียมจำนวนริง โดยสมมติว่าหัวเจาะเดินตามแนวพอดี เวลาประกอบจริงให้กรอกค่าที่วัดได้แล้วแปลนใหม่'+(count>10?' · ล็อก key ของริงไหนก็ได้ในคอลัมน์ขวาสุด ริงหลังจากนั้นจะคิดใหม่ให้':'');
  $('planbox').classList.toggle('long',count>30);
  {const L=info.flatMap(r=>(r.ss||[]).map(x=>`R${r.n} ${x.short}${x.chk?' ?':''}`));
   $('ssnote').hidden=!L.length||count>30;
@@ -370,12 +370,13 @@ function show({path,info,curves,head,start,opt,used,man,n0,count}){
  copyText=['ริง\tSegment\tKey\tH\tV',...path.map((p,i)=>`${info[i].n}\t${info[i].type}\t${name(p.t,p.k)}\t${sg(p.h)}\t${sg(p.v)}`)].join('\n');
  $('copied').textContent='';
  lastPlan={path,info,n0,count,man,sumText:$('sum').innerText};
+ if(keepScroll){const k=keepScroll;keepScroll=null;$('planbox').scrollTop=k.top;window.scrollTo(0,k.page);const el=$('lock'+(locks.length-1));if(el)el.focus({preventScroll:true})}
 }
 function byType(path,info){const m={};path.forEach((p,i)=>{const t=info[i].type;(m[t]=m[t]||{L:0,R:0})[p.t]++});
  return `<table><thead><tr><th class="l">Segment type ในช่วงนี้</th><th>LT</th><th>RT</th><th>รวม</th></tr></thead><tbody>${Object.entries(m).map(([t,c])=>`<tr><td class="l">Type ${t}</td><td class="n L">${c.L}</td><td class="n R">${c.R}</td><td class="n">${c.L+c.R}</td></tr>`).join('')}</tbody></table>`}
 document.querySelectorAll('input[name=mode]').forEach(e=>e.addEventListener('change',()=>{locks=[];render()}));
 // ---- export ----
-let lastPlan=null,downloads=null;
+let lastPlan=null,downloads=null,keepScroll=null;
 const ymd=()=>new Date().toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short'});
 const fileBase=()=>`ORLW_${$('bound').value}_R${lastPlan.n0}-R${lastPlan.n0+lastPlan.count-1}`;
 const inputsText=()=>`ฝั่ง ${$('bound').value} | ริงก่อนหน้า ${$('pt').value}T ${$('pk').value} | H ${$('h').value} | V ${$('v').value}`;
@@ -425,7 +426,7 @@ downloads={save:async({filename,data})=>{const blob=data instanceof Blob?data:ne
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}};
 $('xlsx').hidden=false;$('png').hidden=false;
 F.concat(['bal','man']).forEach(f=>$(f).addEventListener('input',()=>{locks=[];render()}));
-$('tb').addEventListener('change',e=>{const i=+e.target.dataset.i;locks[i]=e.target.value||undefined;locks.length=i+1;render();$('lock'+i)?.focus()});
+$('tb').addEventListener('change',e=>{const i=+e.target.dataset.i;keepScroll={top:$('planbox').scrollTop,page:window.scrollY};locks[i]=e.target.value||undefined;locks.length=i+1;render()});
 $('clear').onclick=()=>{locks=[];render()};
 $('copy').onclick=()=>{const done=()=>$('copied').textContent='คัดลอกแล้ว';const fail=()=>{$('copied').textContent='คัดลอกไม่ได้ ให้เลือกข้อความในตารางแทน'};
  try{navigator.clipboard.writeText(copyText).then(done,fail)}catch(e){fail()}};
