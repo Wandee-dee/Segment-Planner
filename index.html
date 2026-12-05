@@ -62,7 +62,7 @@ details ul{margin:8px 0 0;padding-left:18px;color:var(--mute);font-size:13px}
 </head>
 <body>
 <main>
-<header><h1>ORLW Segment Planner</h1><p class="sub" id="jobsub"></p></header>
+<header><h1>ORLW Segment Planner</h1></header>
 <div id="acct" class="acct" hidden></div>
 <p class="sub">ฉบับ 5 ธ.ค. 2569 · เครื่องหมายโค้งดิ่งและทิศโค้งเล็กช่วง OR10 ยังรอยืนยัน ตรวจ key ก่อนประกอบทุกครั้ง</p><nav class="jobs" aria-label="เลือกเส้นทาง">
  <div class="grp"><span>OR11 → Retrieval Shaft</span><button type="button" data-job="rtri" data-bound="EB">EB (TBM1)</button><button type="button" data-job="rtri" data-bound="WB">WB (TBM2)</button></div>
@@ -462,7 +462,7 @@ function byType(path,info){const m={};path.forEach((p,i)=>{const t=info[i].type;
 const BN={EB:'EB (TBM1)',WB:'WB (TBM2)'},JN={rtri:'OR11 → Retrieval Shaft',or10:'OR11 → OR10'};
 function bar(){const j=$('job').value,b=$('bound').value;
  document.querySelectorAll('.jobs button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.job===j&&x.dataset.bound===b));
- $('jobsub').textContent=JOBSUB[j];$('upbox').hidden=j!=='or10';$('fsbox').hidden=j!=='or10';stFor='';
+$('upbox').hidden=j!=='or10';$('fsbox').hidden=j!=='or10';stFor='';
  $('routebanner').innerHTML=`กำลังแปลน <b>${BN[b]}</b> · ${JN[j]} · ริง 1–${ROUTE[RK()].last} <span class="sub">(EB และ WB แนวคนละเส้น แยกข้อมูลกัน)</span>`;
  renderForced()}
 function setRoute(j,b){saveRoute(RK());$('job').value=j;$('bound').value=b;loadRoute(RK());locks=[];bar()}
