@@ -118,6 +118,7 @@ main{max-width:1240px}
  <div class="form" style="margin-top:12px">
   <label id="upbox">ช่วง Universal ใช้<select id="upat"><option value="0">Universal ล้วน</option><option value="3">Universal 3 : Taper 1</option><option value="2">Universal 2 : Taper 1</option><option value="1">Universal 1 : Taper 1</option></select></label>
   <label>ไม่ให้คู่ริงซ้ำเกิน<select id="mp"><option value="2">2 คู่</option><option value="3">3 คู่</option><option value="4">4 คู่</option><option value="0">ไม่จำกัด</option></select></label>
+  <label>key ที่ริงให้ V ±60 (LT4/12, RT6/14)<select id="v60"><option value="strong">ใช้เป็นตัวเลือกรอง</option><option value="soft">ลดลงเล็กน้อย</option><option value="off">ไม่แยก (แบบเดิม)</option></select></label>
   <label>นับว่าซ้ำเมื่อ<select id="pb"><option value="key">เลข key ซ้ำ (LT / RT ก็นับ)</option><option value="ring">ชนิดและ key ตรงกัน</option></select></label>
   <label>ริงก่อน ๆ หน้านั้น เก่า → ใหม่ (ไม่บังคับ)<input type="text" id="hist" placeholder="เช่น RT4 LT6 RT4 LT6"></label>
  </div>
@@ -207,6 +208,7 @@ main{max-width:1240px}
   <li>คู่ริงซ้ำ หมายถึงริงสองแบบที่สลับกันไปมา เมื่อครบจำนวนคู่ที่ตั้งไว้จะเปลี่ยนคู่ ถ้าขัดกับ ±60 จะยึด ±60 ก่อนและติดป้าย “ซ้ำเกิน”</li>
   <li>เตือนล่วงหน้า 5 ริงก่อนถึงจุด Surface Settlement เป็นข้อความเตือนเท่านั้น ไม่มีผลกับการเลือก key</li>
   <li>จุด Surface Settlement ใช้เลขริงที่ผู้ใช้ใส่ในไฟล์ Check Surface Settlement (EB, OR11 → OR12 เท่านั้น) ไม่ได้คำนวณจาก chainage เอง</li>
+  <li>key ที่ริงให้ V ±60 mm (LT4, LT12, RT6, RT14, UNI1) เป็นตัวเลือกรอง: ยังใช้ได้เมื่อจำเป็นต่อ ±60, คู่ซ้ำ หรือสัดส่วน LT / RT แต่ถ้ามี key อื่นที่ผ่านเงื่อนไขเหล่านี้ได้ จะเลือก key อื่นก่อน (ตั้งได้ที่ช่อง "key ที่ริงให้ V ±60")</li>
   <li>ยังไม่รวมริง Universal 1.2 ม.</li>
  </ul></details>
 </section>
@@ -278,7 +280,9 @@ function ringInfo(bound,n){
 // ---- ตัววางแผน: 1) เกิน ±60 น้อยที่สุด  2) ผลรวม H²+V² น้อยที่สุด ----
 const excess=x=>Math.max(0,Math.abs(x)-LIMIT-1e-9);
 function options(prevKey,kind){if(kind==='S')return [['S',prevKey]];const o=[];for(const t of (kind==='U'?['U']:['L','R']))for(const k of NEXT[prevKey])if(!BANNED.includes(k))o.push([t,k]);return o;}
-const better=(a,b)=>(a.ex-b.ex)||(a.rep-b.rep)||(a.dev-b.dev)||(a.sq-b.sq);
+// key ที่ริงให้ V ±60 (LT4, LT12, RT6, RT14, UNI1) = ตัวเลือกรอง: หลัง ±60 / คู่ซ้ำ / สัดส่วน LT-RT แต่ก่อนผลรวม H²+V²
+const VW={off:0,soft:900,strong:1e9};let V60=VW.strong;const setV60=m=>{V60=VW[m]!==undefined?VW[m]:VW.strong};
+const better=(a,b)=>(a.ex-b.ex)||(a.rep-b.rep)||(a.dev-b.dev)||((a.sq+V60*(a.vp||0))-(b.sq+V60*(b.vp||0)));
 // คู่ริงซ้ำ: ลำดับสลับ A B A B ... ยอมได้ไม่เกิน maxPairs คู่ (2 x maxPairs ริง)
 const rid=(t,k,by)=>by==='ring'?t+k:String(k);
 function pairState(hist){const n=hist.length;let run=Math.min(n,2);for(let i=n-3;i>=0&&hist[i]===hist[i+2];i--)run++;return {a:hist[n-2]||'',b:hist[n-1]||'',run}}
@@ -293,7 +297,7 @@ function plan(start,curves,locks,opt={},width=3000){
  if(locks.some(Boolean)){okk=new Array(curves.length+1);okk[curves.length]=new Set([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]);
   for(let i=curves.length-1;i>=0;i--){const ss=new Set();for(let q=1;q<=16;q++){let o=options(q,curves[i].kind);if(locks[i])o=o.filter(([t,k])=>t+k===locks[i]);if(o.some(([t,k])=>okk[i+1].has(k)))ss.add(q)}okk[i]=ss}
   if(!okk[0].has(start.key))return null}
- let beam=[{k:start.key,h:start.h,v:start.v,ex:0,rep:0,dev:0,sq:0,nr:0,p:p0,path:[]}], target=0;
+ let beam=[{k:start.key,h:start.h,v:start.v,ex:0,rep:0,dev:0,sq:0,vp:0,nr:0,p:p0,path:[]}], target=0;
  for(let i=0;i<curves.length;i++){
   if(!curves[i].kind||curves[i].kind==='N')target+=shareRT(curves[i].ch);
   const aim=target+debt;
@@ -306,7 +310,7 @@ function plan(start,curves,locks,opt={},width=3000){
     const g=give(t,k),h=s.h+curves[i].ch+g.h,v=s.v+curves[i].cv+g.v,nr=s.nr+(t==='R'?1:0);
     const d=balance?Math.max(0,Math.abs(nr-aim)-1):0;
     const p=t==='S'?s.p:pairNext(s.p,rid(t,k,by)),over=maxP&&p.run>2*maxP?1:0;
-    const n={k,h,v,nr,p,rep:s.rep+over,ex:s.ex+excess(h)+excess(v),dev:s.dev+d,sq:s.sq+h*h+v*v,path:[...s.path,{t,k,g,h,v,over}]};
+    const n={k,h,v,nr,p,vp:s.vp+(Math.abs(g.v)>59.9?1:0),rep:s.rep+over,ex:s.ex+excess(h)+excess(v),dev:s.dev+d,sq:s.sq+h*h+v*v,path:[...s.path,{t,k,g,h,v,over}]};
     const id=k+'|'+nr+'|'+Math.round(h)+'|'+Math.round(v)+(maxP?'|'+p.a+'|'+p.run:''), old=best.get(id);
     if(!old||better(n,old)<0) best.set(id,n);
    }
@@ -316,7 +320,7 @@ function plan(start,curves,locks,opt={},width=3000){
  }
  return beam[0];
 }
-if(typeof module!=='undefined') module.exports={setUPat,rid,pairState,pairNext,shareRT,NEXT,give,plan,options,ringInfo,ROUTE,better,excess,BANNED};
+if(typeof module!=='undefined') module.exports={setV60,setUPat,rid,pairState,pairNext,shareRT,NEXT,give,plan,options,ringInfo,ROUTE,better,excess,BANNED};
 
 const $=id=>document.getElementById(id);
 const STN={EB:[['IVS07',283,296],['OR12',null,724],['IVS07A',1245,1262],['Retrieval Shaft',null,1432]],
@@ -326,17 +330,19 @@ const SEC={EB:[[1,282,'OR11 → IVS07'],[283,296,'IVS07'],[297,724,'IVS07 → OR
 STN.EB10=[['IVS06',396,415],['IVS05',877,889],['OR10',null,1294]];STN.WB10=[['IVS06',388,406],['IVS05',879,891],['OR10',null,1300]];
 SEC.EB10=[[1,395,'OR11 → IVS06'],[396,415,'IVS06'],[416,876,'IVS06 → IVS05'],[877,889,'IVS05 (Steel)'],[890,1294,'IVS05 → OR10']];
 SEC.WB10=[[1,387,'OR11 → IVS06'],[388,406,'IVS06'],[407,878,'IVS06 → IVS05'],[879,891,'IVS05 (Steel)'],[892,1300,'IVS05 → OR10']];
-const RK=()=>{setUPat($('upat').value);return $('bound').value+($('job').value==='or10'?'10':'')};
+const RK=()=>{setUPat($('upat').value);setV60($('v60').value);return $('bound').value+($('job').value==='or10'?'10':'')};
 const JOBSUB={rtri:'แปลน key ล่วงหน้า ช่วง OR11 – Retrieval Shaft ใช้ริง LT / RT 1.4 ม.',or10:'แปลน key ล่วงหน้า ช่วง OR11 – OR10 ใช้ LT / RT 1.4 ม. และ Universal 1.2 ม. และ Steel ที่ IVS05 (ริง 1.4 ม. เปลี่ยนบางชิ้น คิดเหมือน LT / RT)'};
 const mode=()=>document.querySelector('input[name=mode]:checked').value;
 let run=0,stFor='';
-const F=['upat','mp','pb','hist','st','end','job','bound','ring','pt','pk','h','v','ch','cv','ul','ur'];
+const F=['upat','v60','mp','pb','hist','st','end','job','bound','ring','pt','pk','h','v','ch','cv','ul','ur'];
 const name=(t,k)=>t==='S'?'Steel':t==='U'?'UNI '+k:t+'T '+k;
 const COL={L:'lt',R:'rt',U:'un',S:'mute'};
 const sg=x=>(x>0?'+':'')+(Math.round(x*10)/10).toFixed(1);
-let locks=[],copyText='';
+// key ที่ผู้ใช้ล็อกเอง เก็บตามเลขริงและเส้นทาง (ไม่หายเมื่อแก้ริงอื่นหรือแก้ค่าหน้างาน)
+let LK={},copyText='',lastLock=null,dropped=[];const LKR=()=>LK[RK()]||(LK[RK()]={});
+const lockArr=(n0,len)=>Array.from({length:len},(_,i)=>LKR()[n0+i]);
 for(let k=1;k<=16;k++)$('pk').add(new Option(k,k));
-const def={mp:'3',pb:'key',hist:'',upat:'0',mode:'10',st:'',end:'',job:'rtri',bound:'EB',ring:62,pt:'R',pk:1,h:-14,v:68,ch:0,cv:0,ul:'',ur:'',bal:true,man:false};
+const def={v60:'strong',mp:'3',pb:'key',hist:'',upat:'0',mode:'10',st:'',end:'',job:'rtri',bound:'EB',ring:62,pt:'R',pk:1,h:-14,v:68,ch:0,cv:0,ul:'',ur:'',bal:true,man:false};
 let saved={};try{saved=JSON.parse(localStorage.getItem('orlw-plan')||'{}')}catch(e){}
 const init=Object.assign({},def,saved);
 const rkOf=(j,b)=>b+(j==='or10'?'10':'');
@@ -386,7 +392,8 @@ function render(){
   used=`สะสมถึงริง ${n0-1}: แผน RT ${Math.round(target)} / LT ${Math.round(n0-1-target)}, ใช้จริง RT ${+o.ur} / LT ${+o.ul}`+(total!==n0-1?` (ยอดรวม ${total} ไม่เท่ากับ ${n0-1} ริง)`:'')}
  const hist=history(o.pb);
  const opt={balance:o.bal,debt,maxPairs:+o.mp,pairBy:o.pb,hist};
- const lk=curves.map((_,i)=>F0[n0+i]||locks[i]);
+ dropped=[];
+ let lk=curves.map((_,i)=>F0[n0+i]||LKR()[n0+i]);
  // ขอบหน้าต่างที่ต้องมองไปถึงริงที่บังคับ (ไม่เกิน 90 ริงข้างหน้า)
  const horizon=i=>{const a=n0+i,f=fl.find(x=>x>=a&&x<a+90);if(f===undefined)return 0;let e=f;for(const x of fl)if(x>e&&x<=e+12)e=x;return Math.min(curves.length,e-n0+4)};
  const head=curves.slice(0,10);
@@ -395,8 +402,11 @@ function render(){
  if(count<=10){
   const E=Math.max(count,horizon(0));
   let P=plan(start,curves.slice(0,E),lk.slice(0,E),opt,E>count?300:3000);
-  if(!P&&E>count){forcedFail=true;P=plan(start,curves.slice(0,count),locks.slice(0,count),opt)}
-  if(!P){locks=[];P=plan(start,curves.slice(0,count),[],opt)}
+  if(!P&&E>count){forcedFail=true;P=plan(start,curves.slice(0,count),lockArr(n0,count),opt)}
+  if(!P){// ล็อกบางริงต่อกันไม่ได้ (เช่นแก้ริงก่อนหน้าแล้ว key ถัดไปไปไม่ถึง) ปลดเฉพาะริงที่ขัด เริ่มจากริงไกลสุด เก็บริงที่เพิ่งแก้ไว้ท้ายสุด
+   const map=LKR(),ks=Object.keys(map).map(Number).filter(x=>x>=n0&&x<n0+count).sort((a,b)=>(a===lastLock)-(b===lastLock)||b-a);
+   for(const x of ks){delete map[x];dropped.push(x);lk=curves.map((_,i)=>F0[n0+i]||map[n0+i]);P=plan(start,curves.slice(0,count),lk.slice(0,count),opt);if(P)break}
+   if(!P)P=plan(start,curves.slice(0,count),[],opt)}
   done(P.path.slice(0,count));return}
  // ช่วงยาว: คิดทีละริงโดยมองล่วงหน้า 10 ริง
  const path=[],ids=hist.slice();let st=start,tg=0,nr=0;
@@ -408,7 +418,7 @@ function render(){
    const i=path.length;
    const E=Math.max(Math.min(i+10,count),horizon(i)),o2={...opt,debt:i?tg-nr+debt:debt,hist:ids};
    let P=plan(st,curves.slice(i,E),lk.slice(i,E),o2,80);
-   if(!P){forcedFail=true;P=plan(st,curves.slice(i,Math.min(i+10,count)),locks.slice(i,i+10),o2,80)}
+   if(!P){forcedFail=true;P=plan(st,curves.slice(i,Math.min(i+10,count)),lockArr(n0+i,10),o2,80)}
    if(!P)P=plan(st,curves.slice(i,Math.min(i+10,count)),[],o2,80);
    if(!P)break;
    const p=P.path[0];path.push(p);if(p.t!=='S')ids.push(rid(p.t,p.k,opt.pairBy));if(curves[i].kind==='N')tg+=shareRT(curves[i].ch);if(p.t==='R')nr++;st={key:p.k,h:p.h,v:p.v};
@@ -457,16 +467,17 @@ function show({lk,horizon0,acurves,path,info,curves,head,start,opt,used,man,n0,c
  let ps=pairState(opt.hist),reps=0;
  for(const p of path){if(p.t!=='S')ps=pairNext(ps,rid(p.t,p.k,opt.pairBy));p.over=p.t!=='S'&&opt.maxPairs&&ps.run>2*opt.maxPairs?1:0;reps+=p.over}
  $('warn').hidden=!over&&!reps;$('warn').textContent=!over?`มี ${reps} ริงที่คู่ซ้ำเกินกำหนด (ติดป้าย “ซ้ำเกิน”)`:'มีริงที่เกิน ±60 mm (ช่องสีแดง) key ที่ใช้ได้แก้ไม่ทันในริงเดียว ตรวจค่าที่กรอก และพิจารณาแก้ด้วย articulation';
+ if(dropped.length){$('warn').hidden=false;$('warn').textContent=`ปลดล็อก key ของริง ${dropped.sort((a,b)=>a-b).map(x=>'R'+x).join(', ')} ให้อัตโนมัติ เพราะต่อจาก key ของริงก่อนหน้าที่เลือกไว้ไม่ได้ตามตาราง Yes ตรวจแล้วเลือกใหม่ได้`}
  if(forcedFail){$('warn').hidden=false;$('warn').textContent='หมุน key ไปถึง key ที่บังคับไม่ได้ตามตาราง Yes จากริงและ key ปัจจุบัน จึงแปลนโดยไม่ใช้เงื่อนไขบังคับ ลองตรวจ key ที่บังคับ หรือเริ่มแปลนให้ไกลขึ้น'}
  {const F0=FK(),nx=Object.keys(F0).filter(x=>F0[x]&&+x>=n0).map(Number).sort((a,b)=>a-b)[0];
   $('fnote').hidden=nx===undefined;if(nx!==undefined){const f=F0[nx];$('fnote').textContent=`ริงถัดไปที่ถูกบังคับ key: R${nx} = ${name(f[0],+f.slice(1))} (อีก ${nx-n0} ริง) แผนนี้หมุน key เข้าหาให้แล้ว`+(nx>n0+count-1?' ใช้โหมด “ถึงสถานี / IVS” หรือ “จากริงถึงริง” เพื่อดูตลอดทางจนถึงริงนั้น':'')}}
  let prev=start.key;
  $('tb').innerHTML=path.map((p,i)=>{const r=info[i];
   const fz=FK()[r.n];
-  const sel=fz?`<span class="tag">บังคับ ${fz.replace(/^([LRU])(\d+)$/,(m,t,k)=>name(t,+k))}</span>`:`<select data-i="${i}" id="lock${i}" aria-label="ล็อก key ริง ${r.n}"><option value="">อัตโนมัติ</option>${options(prev,r.kind).map(([t,k])=>`<option value="${t+k}"${locks[i]===t+k?' selected':''}>${name(t,k)}</option>`).join('')}</select>`;
+  const sel=fz?`<span class="tag">บังคับ ${fz.replace(/^([LRU])(\d+)$/,(m,t,k)=>name(t,+k))}</span>`:`<select data-i="${i}" data-n="${r.n}" id="lock${i}" aria-label="ล็อก key ริง ${r.n}"><option value="">อัตโนมัติ</option>${options(prev,r.kind).map(([t,k])=>`<option value="${t+k}"${LKR()[r.n]===t+k?' selected':''}>${name(t,k)}</option>`).join('')}</select>`;
   prev=p.k;
   return `<tr><td class="n">${r.n}</td><td class="l">${r.type}${r.taper?'<span class="tag">Taper</span>':''}${r.agh?'<span class="tag">AGH</span>':''}${r.tpc?'<span class="tag">TPC</span>':''}${(r.ss||[]).map(x=>`<span class="tag">SS ${x.short}${x.chk?' ?':''}</span>`).join('')}${ssAhead(bound,r.n).map(a=>`<span class="tag soft">SS ${a.short} อีก ${a.d}</span>`).join('')}</td>
-  <td class="l">${man?'กำหนดเอง':r.hl+(r.vl?' / '+r.vl:'')}</td><td class="n">${sg(r.ch)}</td><td class="n">${sg(r.cv)}</td><td class="l">${artTxt(r)}</td><td class="l">${keyHtml(p.t,p.k)}${fz?'<span class="tag">บังคับ</span>':''}${p.over?'<span class="tag">ซ้ำเกิน</span>':''}</td>
+  <td class="l">${man?'กำหนดเอง':r.hl+(r.vl?' / '+r.vl:'')}</td><td class="n">${sg(r.ch)}</td><td class="n">${sg(r.cv)}</td><td class="l">${artTxt(r)}</td><td class="l">${keyHtml(p.t,p.k)}${fz?'<span class="tag">บังคับ</span>':LKR()[r.n]?'<span class="tag">ล็อก</span>':''}${p.over?'<span class="tag">ซ้ำเกิน</span>':''}</td>
   <td class="n">${sg(p.g.h)}</td><td class="n">${sg(p.g.v)}</td>${cell(p.h)}${cell(p.v)}${locking?`<td class="l">${sel}</td>`:''}</tr>`}).join('');
  const nR=path.filter(p=>p.t==='R').length,nL=path.filter(p=>p.t==='L').length,nU=path.filter(p=>p.t==='U').length,nS=path.filter(p=>p.t==='S').length,tR=curves.reduce((s,c)=>s+(c.kind==='N'?shareRT(c.ch):0),0),tN=curves.filter(c=>c.kind==='N').length;
  $('bytype').innerHTML=count>10?byType(path,info):'';
@@ -474,11 +485,11 @@ function show({lk,horizon0,acurves,path,info,curves,head,start,opt,used,man,n0,c
  $('cand').innerHTML=options(start.key,curves[0].kind).map(([t,k])=>{const E=Math.max(10,horizon0),hh=acurves.slice(0,Math.min(E,acurves.length)),ll=lk.slice(0,hh.length);ll[0]=t+k;const Q=plan(start,hh,ll,opt,E>10?250:600);if(!Q)return {t,k,Q:null};const q=Q.path[0];
    const o2=Q.path.slice(0,10).filter(p=>Math.abs(p.h)>60.001||Math.abs(p.v)>60.001).length;
    return {t,k,q,Q,o2}}).filter(c=>c.Q).sort((a,b)=>better(a.Q,b.Q)).map(c=>{const ok=Math.abs(c.q.h)<=60.001&&Math.abs(c.q.v)<=60.001;
-   return `<tr><td class="l">${keyHtml(c.t,c.k)}</td>${cell(c.q.h)}${cell(c.q.v)}<td class="l" style="color:var(--${ok?'ok':'bad'})">${ok?'ผ่าน':'ไม่ผ่าน'}</td><td class="l">${c.o2?'เกิน ±60 จำนวน '+c.o2+' ริง':'อยู่ใน ±60 ทุกริง'}${c.t===f.t&&c.k===f.k?'<span class="tag">แผนด้านบน</span>':''}</td></tr>`}).join('');
+   return `<tr><td class="l">${keyHtml(c.t,c.k)}</td>${cell(c.q.h)}${cell(c.q.v)}<td class="l" style="color:var(--${ok?'ok':'bad'})">${ok?'ผ่าน':'ไม่ผ่าน'}</td><td class="l">${c.o2?'เกิน ±60 จำนวน '+c.o2+' ริง':'อยู่ใน ±60 ทุกริง'}${c.t===f.t&&c.k===f.k?'<span class="tag">แผนด้านบน</span>':''}${Math.abs(c.q.g.v)>59.9?'<span class="tag soft">V ±60 (รอง)</span>':''}</td></tr>`}).join('');
  copyText=['ริง\tSegment\tKey\tH\tV',...path.map((p,i)=>`${info[i].n}\t${info[i].type}\t${name(p.t,p.k)}\t${sg(p.h)}\t${sg(p.v)}`)].join('\n');
  $('copied').textContent='';
  lastPlan={path,info,n0,count,man,sumText:$('sum').innerText};
- if(keepScroll){const k=keepScroll;keepScroll=null;$('planbox').scrollTop=k.top;window.scrollTo(0,k.page);const el=$('lock'+(locks.length-1));if(el)el.focus({preventScroll:true})}
+ if(keepScroll){const k=keepScroll;keepScroll=null;$('planbox').scrollTop=k.top;window.scrollTo(0,k.page);const el=$('lock'+k.idx);if(el)el.focus({preventScroll:true})}
 }
 function byType(path,info){const m={};path.forEach((p,i)=>{const t=info[i].type;(m[t]=m[t]||{L:0,R:0,O:0})[p.t==='L'||p.t==='R'?p.t:'O']++});
  return `<table><thead><tr><th class="l">Segment type ในช่วงนี้</th><th>LT</th><th>RT</th><th>Universal / Steel</th><th>รวม</th></tr></thead><tbody>${Object.entries(m).map(([t,c])=>`<tr><td class="l">Type ${t}</td><td class="n L">${c.L}</td><td class="n R">${c.R}</td><td class="n U">${c.O}</td><td class="n">${c.L+c.R+c.O}</td></tr>`).join('')}</tbody></table>`}
@@ -488,20 +499,20 @@ function bar(){const j=$('job').value,b=$('bound').value;
 $('upbox').hidden=j!=='or10';$('fsbox').hidden=j!=='or10';stFor='';
  $('routebanner').innerHTML=`กำลังแปลน <b>${BN[b]}</b> · ${JN[j]} · ริง 1–${ROUTE[RK()].last} <span class="sub">(EB และ WB แนวคนละเส้น แยกข้อมูลกัน)</span>`;
  renderForced()}
-function setRoute(j,b){saveRoute(RK());$('job').value=j;$('bound').value=b;loadRoute(RK());locks=[];bar()}
+function setRoute(j,b){saveRoute(RK());$('job').value=j;$('bound').value=b;loadRoute(RK());bar()}
 document.querySelectorAll('.jobs button').forEach(x=>x.addEventListener('click',()=>{if($('job').value===x.dataset.job&&$('bound').value===x.dataset.bound)return;setRoute(x.dataset.job,x.dataset.bound);render()}));
 // ---- บังคับ key ล่วงหน้า ----
 const ALLK=[1,2,3,4,5,6,12,13,14,15,16];
 function renderForced(){const k=RK(),F0=forced[k]||{},rows=Object.keys(F0).map(Number).sort((a,b)=>a-b);
  $('ftb').innerHTML=rows.map(n=>{const r=ringInfo(k,n),ts=r.kind==='U'?['U']:['L','R'];
   return `<tr><td class="n">${n}</td><td class="l">${r.type}</td><td class="l"><select data-n="${n}"><option value="">ไม่บังคับ</option>${ts.flatMap(t=>ALLK.map(q=>`<option value="${t+q}"${F0[n]===t+q?' selected':''}>${name(t,q)}</option>`)).join('')}</select></td><td><button type="button" data-del="${n}">ลบ</button></td></tr>`}).join('')||'<tr><td colspan="4" class="l sub">ยังไม่มีริงที่บังคับ key</td></tr>'}
-$('ftb').addEventListener('change',e=>{const n=e.target.dataset.n;if(!n)return;FK()[n]=e.target.value;locks=[];render()});
-$('ftb').addEventListener('click',e=>{const n=e.target.dataset.del;if(!n)return;delete FK()[n];locks=[];renderForced();render()});
+$('ftb').addEventListener('change',e=>{const n=e.target.dataset.n;if(!n)return;FK()[n]=e.target.value;render()});
+$('ftb').addEventListener('click',e=>{const n=e.target.dataset.del;if(!n)return;delete FK()[n];renderForced();render()});
 $('fadd').onclick=()=>{const n=parseInt($('fring').value,10),last=ROUTE[RK()].last;if(!(n>=1&&n<=last))return;if(FK()[n]===undefined)FK()[n]='';$('fring').value='';renderForced();render()};
 $('fsteel').onclick=()=>{const k=RK();for(let n=1;n<=ROUTE[k].last;n++)if(ringInfo(k,n).type==='S'&&FK()[n]===undefined)FK()[n]='';renderForced();render()};
-$('fclear').onclick=()=>{forced[RK()]={};locks=[];renderForced();render()};
+$('fclear').onclick=()=>{forced[RK()]={};renderForced();render()};
 loadRoute(RK());bar();
-document.querySelectorAll('input[name=mode]').forEach(e=>e.addEventListener('change',()=>{locks=[];render()}));
+document.querySelectorAll('input[name=mode]').forEach(e=>e.addEventListener('change',()=>{render()}));
 // ---- export ----
 let lastPlan=null,downloads=null,keepScroll=null;
 const ymd=()=>new Date().toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short'});
@@ -515,7 +526,7 @@ function workbook(){
  add('แผน',[['ริง','Segment','AGH','TPC','Surface Settlement','แนวอุโมงค์','โค้ง H','โค้ง V','Art. jack มุมเลี้ยว','ชนิดริง','Key','ริงให้ H','ริงให้ V','หลังประกอบ H','หลังประกอบ V','หมายเหตุ'],
   ...path.map((p,i)=>{const r=info[i],ex=Math.abs(p.h)>60.001||Math.abs(p.v)>60.001;return [r.n,r.type,r.agh?'AGH':'',r.tpc?'TPC':'',(r.ss||[]).map(x=>x.n+' '+x.t+(x.chk?' (รอตรวจ)':'')).join(', '),align(r),r.ch,r.cv,artTxt(r),name(p.t,p.k),p.k,n1(p.g.h),n1(p.g.v),n1(p.h),n1(p.v),[ex?'เกิน ±60':'',p.over?'คู่ซ้ำเกิน':'',...ssAhead(RK(),r.n).map(a=>`SS ${a.short} อีก ${a.d} ริง`)].filter(Boolean).join(', ')]})],[7,9,5,5,24,30,8,8,8,5,9,9,13,13,16]);
  const nR=path.filter(p=>p.t==='R').length,nL=path.filter(p=>p.t==='L').length,nU=path.filter(p=>p.t==='U').length;
- add('ข้อมูลที่ใช้แปลน',[['วันที่บันทึก',ymd()],['ช่วงงาน',$('job').value==='or10'?'OR11 - OR10':'OR11 - Retrieval Shaft'],['ฝั่ง',$('bound').value],['Universal : Taper',$('upat').selectedOptions[0].text],['ช่วงริง',`R${lastPlan.n0} - R${lastPlan.n0+lastPlan.count-1}`],['ริงก่อนหน้า',name($('pt').value,$('pk').value)],['H lead (mm)',+$('h').value],['V plumb (mm)',+$('v').value],['ริงก่อน ๆ หน้านั้น',$('hist').value],['คู่ซ้ำไม่เกิน',+$('mp').value||'ไม่จำกัด'],['นับว่าซ้ำเมื่อ',$('pb').selectedOptions[0].text],['คุมสัดส่วน LT/RT',$('bal').checked?'ใช่':'ไม่'],['จำนวน LT',path.length-nR],['จำนวน RT',nR]],[20,32]);
+ add('ข้อมูลที่ใช้แปลน',[['วันที่บันทึก',ymd()],['ช่วงงาน',$('job').value==='or10'?'OR11 - OR10':'OR11 - Retrieval Shaft'],['ฝั่ง',$('bound').value],['Universal : Taper',$('upat').selectedOptions[0].text],['ช่วงริง',`R${lastPlan.n0} - R${lastPlan.n0+lastPlan.count-1}`],['ริงก่อนหน้า',name($('pt').value,$('pk').value)],['H lead (mm)',+$('h').value],['V plumb (mm)',+$('v').value],['ริงก่อน ๆ หน้านั้น',$('hist').value],['คู่ซ้ำไม่เกิน',+$('mp').value||'ไม่จำกัด'],['key ที่ให้ V ±60',$('v60').selectedOptions[0].text],['นับว่าซ้ำเมื่อ',$('pb').selectedOptions[0].text],['คุมสัดส่วน LT/RT',$('bal').checked?'ใช่':'ไม่'],['จำนวน LT',path.length-nR],['จำนวน RT',nR]],[20,32]);
  const sec=[...document.querySelectorAll('#sec tr')].map(tr=>[...tr.cells].map((c,i)=>i>=2&&i<=4?+c.textContent:c.textContent));
  add('ยอดตามช่วง',[['ช่วง','ริง','จำนวน','LT','RT','Segment type'],...sec],[28,12,8,8,8,22]);
  return XLSX.write(wb,{bookType:'xlsx',type:'array'});
@@ -552,12 +563,12 @@ $('xlsx').onclick=()=>save('xlsx');$('png').onclick=()=>save('png');
 downloads={save:async({filename,data})=>{const blob=data instanceof Blob?data:new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}};
 $('xlsx').hidden=false;$('png').hidden=false;
-F.concat(['bal','man']).forEach(f=>$(f).addEventListener('input',()=>{locks=[];render()}));
-$('tb').addEventListener('change',e=>{const i=+e.target.dataset.i;keepScroll={top:$('planbox').scrollTop,page:window.scrollY};locks[i]=e.target.value||undefined;locks.length=i+1;render()});
-$('clear').onclick=()=>{locks=[];render()};
+F.concat(['bal','man']).forEach(f=>$(f).addEventListener('input',()=>{render()}));
+$('tb').addEventListener('change',e=>{const i=+e.target.dataset.i,n=+e.target.dataset.n;if(!n)return;keepScroll={top:$('planbox').scrollTop,page:window.scrollY,idx:i};if(e.target.value){LKR()[n]=e.target.value;lastLock=n}else delete LKR()[n];render()});
+$('clear').onclick=()=>{LK[RK()]={};render()};
 $('copy').onclick=()=>{const done=()=>$('copied').textContent='คัดลอกแล้ว';const fail=()=>{$('copied').textContent='คัดลอกไม่ได้ ให้เลือกข้อความในตารางแทน'};
  try{navigator.clipboard.writeText(copyText).then(done,fail)}catch(e){fail()}};
-for(const [a,b,t] of [['jl','jr','h'],['jt','jb','v']])for(const x of [a,b])$(x).addEventListener('input',()=>{if($(a).value!==''&&$(b).value!==''){$(t).value=$(a).value-$(b).value;locks=[];render()}});
+for(const [a,b,t] of [['jl','jr','h'],['jt','jb','v']])for(const x of [a,b])$(x).addEventListener('input',()=>{if($(a).value!==''&&$(b).value!==''){$(t).value=$(a).value-$(b).value;render()}});
 // ---- บัญชีผู้ใช้ + ซิงค์ขึ้นเซิร์ฟเวอร์ (Supabase) ใช้ได้เฉพาะฉบับที่ใส่ URL / key ไว้ ----
 const SB={url:'',key:''};
 const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;
