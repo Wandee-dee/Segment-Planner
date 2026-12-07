@@ -39,6 +39,8 @@ button{cursor:pointer}button:hover{border-color:var(--accent)}
 [hidden]{display:none!important}
 .L{color:var(--lt)}.R{color:var(--rt)}.U{color:var(--un)}.S{color:var(--mute)}
 .jobs{display:flex;flex-wrap:wrap;gap:10px 24px;border-bottom:1px solid var(--line);padding-bottom:12px}.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.grp>span{font-size:13px;color:var(--mute);margin-right:4px}
+.vw{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:center;margin-top:10px}.vw svg{width:min(100%,340px);height:auto;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}.vw svg:active{cursor:grabbing}.vside{flex:1 1 220px;display:grid;gap:10px;min-width:0}.vw .wedge{fill:var(--panel);stroke:var(--line);stroke-width:1}.vw .wedge.ban{fill:none;stroke-dasharray:3 3}.vw .wedge.on{fill:var(--accent);fill-opacity:.28;stroke:var(--accent);stroke-width:2}
+.vw .rot{transition:transform .55s cubic-bezier(.3,.7,.2,1);transform-origin:150px 150px}.vw .ctr{font-family:var(--num,monospace)}
 .locked>*:not(header):not(#acct){display:none!important}
 .acct{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:13px;color:var(--mute)}.acct form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.acct input{width:150px}.acct .err{color:var(--bad)}
 .banner{font-size:15px;padding:8px 12px;border-left:4px solid var(--accent);background:var(--panel);border-radius:0 4px 4px 0}
@@ -69,6 +71,7 @@ details ul{margin:8px 0 0;padding-left:18px;color:var(--mute);font-size:13px}
  <div class="grp"><span>OR11 → OR10</span><button type="button" data-job="or10" data-bound="EB">EB (TBM1)</button><button type="button" data-job="or10" data-bound="WB">WB (TBM2)</button></div>
 </nav>
 <div class="banner" id="routebanner" role="status"></div>
+<p class="sub" id="storewarn" hidden style="color:var(--bad)">หน้านี้เก็บค่าในเบราว์เซอร์ไม่ได้ ค่าที่กรอกจะกลับเป็นค่าเริ่มต้น (ริง 62) เมื่อรีเฟรชหรือเปิดใหม่ ถ้าเปิดอยู่ในแชท Claude ให้เปิดฉบับ GitHub Pages ที่ล็อกอินแล้วแทน</p>
 <select id="job" hidden><option value="rtri">rtri</option><option value="or10">or10</option></select>
 <section aria-label="ช่วงที่จะแปลน">
  <h2>ช่วงที่จะแปลน</h2>
@@ -137,9 +140,45 @@ details ul{margin:8px 0 0;padding-left:18px;color:var(--mute);font-size:13px}
  <p class="sub" id="fnote" hidden></p>
  <p class="sub" id="guessnote" hidden style="color:var(--bad)"></p>
  <div id="warn" class="warn" hidden></div>
- <div class="scroll" id="planbox"><table><thead><tr><th>ริง</th><th class="l">Segment</th><th class="l">แนวอุโมงค์</th><th>โค้ง H</th><th>โค้ง V</th><th class="l">Key</th><th>ริงให้ H</th><th>ริงให้ V</th><th>หลังประกอบ H</th><th>หลังประกอบ V</th><th class="l" id="lockhead">ล็อก key เอง</th></tr></thead><tbody id="tb"></tbody></table></div>
+ <div class="scroll" id="planbox"><table><thead><tr><th>ริง</th><th class="l">Segment</th><th class="l">แนวอุโมงค์</th><th>โค้ง H</th><th>โค้ง V</th><th class="l">Art. jack มุมเลี้ยว (ตำแหน่ง TBM ขณะประกอบริงนี้)</th><th class="l">Key</th><th>ริงให้ H</th><th>ริงให้ V</th><th>หลังประกอบ H</th><th>หลังประกอบ V</th><th class="l" id="lockhead">ล็อก key เอง</th></tr></thead><tbody id="tb"></tbody></table></div>
  <div id="bytype" class="scroll" style="margin-top:10px"></div>
  <div class="row"><span id="sum"></span><button id="clear" type="button">ยกเลิกการล็อกทั้งหมด</button><button id="xlsx" type="button" hidden>บันทึก Excel</button><button id="png" type="button" hidden>บันทึกรูปภาพ</button><button id="copy" type="button">คัดลอกตาราง</button><span id="copied" class="sub"></span></div>
+</section>
+<section aria-label="Articulation jack">
+ <details id="artdet"><summary>Articulation jack: มุมเลี้ยวที่แนะนำและเครื่องคำนวณ</summary>
+  <p class="sub" style="margin:8px 0">ใช้สูตรเดียวกับชีต “Art.” ในไฟล์ Ring_Key: วงกลมเลี้ยวของเครื่องผ่าน 3 จุด (ท้ายเครื่อง, จุด articulation, หัวตัด) ตารางแผนด้านบนแสดงมุมที่ articulation ควรเลี้ยวตอนประกอบริงนั้น โดยดูโค้ง H / V ที่ตำแหน่ง articulation ซึ่งอยู่ข้างหน้าริงที่กำลังประกอบตามระยะด้านล่าง (ประกอบ segment ใน rear body จึงไม่ใช่โค้งของริงที่ประกอบ) ท้ายบรรทัดบอกว่าตัวเครื่องอยู่ที่ริงไหนในขณะนั้น (เช่น ประกอบ R62 เครื่องอยู่ ≈ R67)</p>
+  <div class="form">
+   <label>Dist.1 หัวตัด → articulation (m)<input type="number" id="al1" step="0.01"></label>
+   <label>Dist.2 articulation → ท้ายเครื่อง (m)<input type="number" id="al2" step="0.01"></label>
+   <label>ระยะจาก segment ที่ประกอบ ถึง fish tail / articulation (m)<input type="number" id="ad" step="0.1"></label>
+  </div>
+  <h3 style="margin:14px 0 6px;font-size:15px">คำนวณสองทาง</h3>
+  <div class="form">
+   <label>รัศมีที่ต้องการ R (m)<input type="number" id="cr" step="1" placeholder="เช่น 200"></label>
+   <label>มุม articulation (องศา)<input type="number" id="ca" step="0.001" placeholder="เช่น 0.125"></label>
+  </div>
+  <p id="cres" style="margin:8px 0;font-size:15px"></p>
+  <h3 style="margin:14px 0 6px;font-size:15px">จากพิกัดสำรวจ (N, E)</h3>
+  <div class="form">
+   <label>หัวตัด N<input type="number" id="n1" step="0.001"></label><label>หัวตัด E<input type="number" id="e1" step="0.001"></label>
+   <label>Articulation N<input type="number" id="n2" step="0.001"></label><label>Articulation E<input type="number" id="e2" step="0.001"></label>
+   <label>ท้ายเครื่อง N<input type="number" id="n3" step="0.001"></label><label>ท้ายเครื่อง E<input type="number" id="e3" step="0.001"></label>
+  </div>
+  <p id="sres" style="margin:8px 0;font-size:15px"></p>
+  <p class="sub">มุมบวก = เลี้ยวขวา, ลบ = เลี้ยวซ้าย (ตามชีต) · lead ที่ได้คิดจากริงกว้าง 1.4 ม. (6300 × 1400 / (R × 1000))</p>
+ </details>
+</section>
+<section aria-label="ภาพ key และ lead">
+ <details id="vwdet"><summary>ภาพ Segment / Key และ lead ต่อริง (คลิกหรือลากหมุนได้)</summary>
+  <div class="vw">
+   <svg id="vsvg" viewBox="0 0 300 300" tabindex="0" role="slider" aria-label="เลือก key" aria-valuemin="1" aria-valuemax="16"></svg>
+   <div class="vside">
+    <div class="tabs" role="radiogroup" id="vtabs"><button type="button" data-t="L">LT</button><button type="button" data-t="R">RT</button><button type="button" data-t="U">Universal</button></div>
+    <label class="check"><input type="checkbox" id="vf" checked>ตามริงถัดไปในแผน</label>
+    <p class="sub">คลิกหรือกดค้างแล้วลากบนวงกลมเพื่อหมุนเลือก key (ข้าม key 7–11 ที่ไม่ใช้) หรือกดลูกศรซ้าย / ขวาบนแป้นพิมพ์ · มองตามทิศเจาะ: key 1 = บน, 5 = ขวา, 9 = ล่าง, 13 = ซ้าย · ลูกศร = ทิศที่ริงนี้พาอุโมงค์เลี้ยว · H + = เลี้ยวซ้าย, V + = เลี้ยวขึ้น</p>
+   </div>
+  </div>
+ </details>
 </section>
 <section>
  <h2>ตัวเลือกของริงถัดไป</h2>
@@ -320,12 +359,15 @@ for(let k=1;k<=16;k++)$('pk').add(new Option(k,k));
 const def={mp:'3',pb:'key',hist:'',upat:'0',mode:'10',st:'',end:'',job:'rtri',bound:'EB',ring:62,pt:'R',pk:1,h:-14,v:68,ch:0,cv:0,ul:'',ur:'',bal:true,man:false};
 let saved={};try{saved=JSON.parse(localStorage.getItem('orlw-plan')||'{}')}catch(e){}
 const init=Object.assign({},def,saved);
+const rkOf=(j,b)=>b+(j==='or10'?'10':'');
+let storeOK=true;try{localStorage.setItem('orlw-t','1');storeOK=localStorage.getItem('orlw-t')==='1';localStorage.removeItem('orlw-t')}catch(e){storeOK=false}
 const PER=['hist','st','end','ring','pt','pk','h','v','ch','cv','ul','ur'];
 let routes=init.routes||{},forced=init.forced||{},forcedFail=false;
 const FK=()=>forced[RK()]||(forced[RK()]={});
 const saveRoute=k=>{routes[k]=Object.fromEntries(PER.map(f=>[f,$(f).value]))};
-function loadRoute(k){const r=Object.assign({hist:'',st:'',end:'',ring:1,pt:'L',pk:1,h:0,v:0,ch:0,cv:0,ul:'',ur:''},k==='EB'?{ring:62,pt:'R',pk:1,h:-14,v:68}:{},routes[k]||{});PER.forEach(f=>$(f).value=r[f]);wantSt=r.st}
-F.forEach(f=>$(f).value=init[f]);(document.querySelector(`input[name=mode][value="${init.mode}"]`)||{}).checked=true;var wantSt=init.st;$('bal').checked=init.bal;$('man').checked=init.man;
+function loadRoute(k){const legacy=!routes[k]&&k===rkOf(init.job||'rtri',init.bound||'EB')&&saved.ring!==undefined?Object.fromEntries(PER.filter(f=>saved[f]!==undefined).map(f=>[f,saved[f]])):{};
+ const r=Object.assign({hist:'',st:'',end:'',ring:1,pt:'L',pk:1,h:0,v:0,ch:0,cv:0,ul:'',ur:''},k==='EB'?{ring:62,pt:'R',pk:1,h:-14,v:68}:{},legacy,routes[k]||{});PER.forEach(f=>$(f).value=r[f]);wantSt=r.st}
+F.forEach(f=>$(f).value=init[f]);$('al1').value=init.al1||'5.08';$('al2').value=init.al2||'4.96';$('ad').value=init.ad&&init.ad!=='7'?init.ad:'7.3';(document.querySelector(`input[name=mode][value="${init.mode}"]`)||{}).checked=true;var wantSt=init.st;$('bal').checked=init.bal;$('man').checked=init.man;
 function dial(k,t){const a=(k-1)*22.5*Math.PI/180;return `<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="var(--line)" stroke-width="2"/><circle cx="${12+9*Math.sin(a)}" cy="${12-9*Math.cos(a)}" r="3.2" fill="var(--${COL[t]||'rt'})"/></svg>`}
 const keyHtml=(t,k)=>`<span class="dialcell">${dial(k,t)}<b class="${t}">${name(t,k)}</b></span>`;
 const cell=x=>`<td class="n${Math.abs(x)>60.001?' over':''}">${sg(x)}</td>`;
@@ -340,7 +382,7 @@ function render(){
  const man=$('man').checked;$('mh').hidden=!man;$('mv').hidden=!man;
  const m=mode(),my=++run;$('stbox').hidden=m!=='st';$('endbox').hidden=m!=='range';
  fillStations();
- const o={bal:$('bal').checked,man,mode:m};F.forEach(f=>o[f]=$(f).value);saveRoute(RK());o.routes=routes;o.forced=forced;
+ const o={bal:$('bal').checked,man,mode:m};F.forEach(f=>o[f]=$(f).value);o.al1=$('al1').value;o.al2=$('al2').value;o.ad=$('ad').value;saveRoute(RK());o.routes=routes;o.forced=forced;
  persist(o);
  const bound=RK(),last=ROUTE[bound].last,n0=parseInt(o.ring,10);
  const bad=!(n0>=1&&n0<=last)||o.h===''||o.v==='';
@@ -415,6 +457,7 @@ function ssAhead(b,n){const o=[];for(const x of (ROUTE[b].ss||[]))if(x[3]>n&&x[3
 function show({lk,horizon0,acurves,path,info,curves,head,start,opt,used,man,n0,count}){
  const bound=RK();
  const f=path[0],i0=info[0],locking=true;
+ vwFollow(f);
  $('lockhead').hidden=!locking;$('clear').hidden=!locking;
  $('longnote').hidden=count<=10;$('longnote').textContent='แผนช่วงยาวใช้ดูแนวโน้มและเตรียมจำนวนริง โดยสมมติว่าหัวเจาะเดินตามแนวพอดี เวลาประกอบจริงให้กรอกค่าที่วัดได้แล้วแปลนใหม่'+(count>10?' · ล็อก key ของริงไหนก็ได้ในคอลัมน์ขวาสุด ริงหลังจากนั้นจะคิดใหม่ให้':'');
  $('planbox').classList.toggle('long',count>30);
@@ -443,7 +486,7 @@ function show({lk,horizon0,acurves,path,info,curves,head,start,opt,used,man,n0,c
   const sel=fz?`<span class="tag">บังคับ ${fz.replace(/^([LRU])(\d+)$/,(m,t,k)=>name(t,+k))}</span>`:`<select data-i="${i}" id="lock${i}" aria-label="ล็อก key ริง ${r.n}"><option value="">อัตโนมัติ</option>${options(prev,r.kind).map(([t,k])=>`<option value="${t+k}"${locks[i]===t+k?' selected':''}>${name(t,k)}</option>`).join('')}</select>`;
   prev=p.k;
   return `<tr><td class="n">${r.n}</td><td class="l">${r.type}${r.taper?'<span class="tag">Taper</span>':''}${r.agh?'<span class="tag">AGH</span>':''}${r.tpc?'<span class="tag">TPC</span>':''}${(r.ss||[]).map(x=>`<span class="tag">SS ${x.short}${x.chk?' ?':''}</span>`).join('')}${ssAhead(bound,r.n).map(a=>`<span class="tag soft">SS ${a.short} อีก ${a.d}</span>`).join('')}</td>
-  <td class="l">${man?'กำหนดเอง':r.hl+(r.vl?' / '+r.vl:'')}</td><td class="n">${sg(r.ch)}</td><td class="n">${sg(r.cv)}</td><td class="l">${keyHtml(p.t,p.k)}${fz?'<span class="tag">บังคับ</span>':''}${p.over?'<span class="tag">ซ้ำเกิน</span>':''}</td>
+  <td class="l">${man?'กำหนดเอง':r.hl+(r.vl?' / '+r.vl:'')}</td><td class="n">${sg(r.ch)}</td><td class="n">${sg(r.cv)}</td><td class="l">${artTxt(r)}</td><td class="l">${keyHtml(p.t,p.k)}${fz?'<span class="tag">บังคับ</span>':''}${p.over?'<span class="tag">ซ้ำเกิน</span>':''}</td>
   <td class="n">${sg(p.g.h)}</td><td class="n">${sg(p.g.v)}</td>${cell(p.h)}${cell(p.v)}${locking?`<td class="l">${sel}</td>`:''}</tr>`}).join('');
  const nR=path.filter(p=>p.t==='R').length,nL=path.filter(p=>p.t==='L').length,nU=path.filter(p=>p.t==='U').length,nS=path.filter(p=>p.t==='S').length,tR=curves.reduce((s,c)=>s+(c.kind==='N'?shareRT(c.ch):0),0),tN=curves.filter(c=>c.kind==='N').length;
  $('bytype').innerHTML=count>10?byType(path,info):'';
@@ -489,8 +532,8 @@ const n1=x=>Math.round(x*10)/10;
 function workbook(){
  const {path,info}=lastPlan,wb=XLSX.utils.book_new();
  const add=(nm,rows,w)=>{const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=w.map(c=>({wch:c}));XLSX.utils.book_append_sheet(wb,ws,nm)};
- add('แผน',[['ริง','Segment','AGH','TPC','Surface Settlement','แนวอุโมงค์','โค้ง H','โค้ง V','ชนิดริง','Key','ริงให้ H','ริงให้ V','หลังประกอบ H','หลังประกอบ V','หมายเหตุ'],
-  ...path.map((p,i)=>{const r=info[i],ex=Math.abs(p.h)>60.001||Math.abs(p.v)>60.001;return [r.n,r.type,r.agh?'AGH':'',r.tpc?'TPC':'',(r.ss||[]).map(x=>x.n+' '+x.t+(x.chk?' (รอตรวจ)':'')).join(', '),align(r),r.ch,r.cv,name(p.t,p.k),p.k,n1(p.g.h),n1(p.g.v),n1(p.h),n1(p.v),[ex?'เกิน ±60':'',p.over?'คู่ซ้ำเกิน':'',...ssAhead(RK(),r.n).map(a=>`SS ${a.short} อีก ${a.d} ริง`)].filter(Boolean).join(', ')]})],[7,9,5,5,24,30,8,8,8,5,9,9,13,13,16]);
+ add('แผน',[['ริง','Segment','AGH','TPC','Surface Settlement','แนวอุโมงค์','โค้ง H','โค้ง V','Art. jack มุมเลี้ยว','ชนิดริง','Key','ริงให้ H','ริงให้ V','หลังประกอบ H','หลังประกอบ V','หมายเหตุ'],
+  ...path.map((p,i)=>{const r=info[i],ex=Math.abs(p.h)>60.001||Math.abs(p.v)>60.001;return [r.n,r.type,r.agh?'AGH':'',r.tpc?'TPC':'',(r.ss||[]).map(x=>x.n+' '+x.t+(x.chk?' (รอตรวจ)':'')).join(', '),align(r),r.ch,r.cv,artTxt(r),name(p.t,p.k),p.k,n1(p.g.h),n1(p.g.v),n1(p.h),n1(p.v),[ex?'เกิน ±60':'',p.over?'คู่ซ้ำเกิน':'',...ssAhead(RK(),r.n).map(a=>`SS ${a.short} อีก ${a.d} ริง`)].filter(Boolean).join(', ')]})],[7,9,5,5,24,30,8,8,8,5,9,9,13,13,16]);
  const nR=path.filter(p=>p.t==='R').length,nL=path.filter(p=>p.t==='L').length,nU=path.filter(p=>p.t==='U').length;
  add('ข้อมูลที่ใช้แปลน',[['วันที่บันทึก',ymd()],['ช่วงงาน',$('job').value==='or10'?'OR11 - OR10':'OR11 - Retrieval Shaft'],['ฝั่ง',$('bound').value],['Universal : Taper',$('upat').selectedOptions[0].text],['ช่วงริง',`R${lastPlan.n0} - R${lastPlan.n0+lastPlan.count-1}`],['ริงก่อนหน้า',name($('pt').value,$('pk').value)],['H lead (mm)',+$('h').value],['V plumb (mm)',+$('v').value],['ริงก่อน ๆ หน้านั้น',$('hist').value],['คู่ซ้ำไม่เกิน',+$('mp').value||'ไม่จำกัด'],['นับว่าซ้ำเมื่อ',$('pb').selectedOptions[0].text],['คุมสัดส่วน LT/RT',$('bal').checked?'ใช่':'ไม่'],['จำนวน LT',path.length-nR],['จำนวน RT',nR]],[20,32]);
  const sec=[...document.querySelectorAll('#sec tr')].map(tr=>[...tr.cells].map((c,i)=>i>=2&&i<=4?+c.textContent:c.textContent));
@@ -536,12 +579,13 @@ $('copy').onclick=()=>{const done=()=>$('copied').textContent='คัดลอ�
  try{navigator.clipboard.writeText(copyText).then(done,fail)}catch(e){fail()}};
 for(const [a,b,t] of [['jl','jr','h'],['jt','jb','v']])for(const x of [a,b])$(x).addEventListener('input',()=>{if($(a).value!==''&&$(b).value!==''){$(t).value=$(a).value-$(b).value;locks=[];render()}});
 // ---- บัญชีผู้ใช้ + ซิงค์ขึ้นเซิร์ฟเวอร์ (Supabase) ใช้ได้เฉพาะฉบับที่ใส่ URL / key ไว้ ----
-const SB={url:'https://zvmefebqashlaxgassqh.supabase.co',key:'sb_publishable__cBb-cWxLokQqNHD-BGCAA_j1cgaaLx'};
+const SB={url:'',key:''};
 const canon=x=>Array.isArray(x)?x.map(canon):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;
 const ser=o=>{const r=Object.assign({},o);delete r.ts;return JSON.stringify(canon(r))};
 let lastSer=ser(saved),curTs=saved.ts||0,syncedTs=saved.ts||0,sess=null,pushT=0,acctMsg='',acctErr=false,pushing=false;
 try{sess=JSON.parse(localStorage.getItem('orlw-sess')||'null')}catch(e){}
-function persist(o){const s=ser(o);if(s!==lastSer){lastSer=s;curTs=Date.now()}o.ts=curTs;
+let firstPersist=true;
+function persist(o){const s=ser(o);if(firstPersist){firstPersist=false;lastSer=s}else if(s!==lastSer){lastSer=s;curTs=Date.now()}o.ts=curTs;
  try{localStorage.setItem('orlw-plan',JSON.stringify(o))}catch(e){}
  if(sess&&SB.url&&curTs!==syncedTs){acctMsg='กำลังบันทึกขึ้นเซิร์ฟเวอร์…';acctErr=false;acctUI();clearTimeout(pushT);pushT=setTimeout(()=>flush(o),1500)}}
 async function sb(path,{method='GET',body,token,prefer}={}){const h={apikey:SB.key,'Content-Type':'application/json'};if(token)h.Authorization='Bearer '+token;if(prefer)h.Prefer=prefer;
@@ -571,7 +615,73 @@ function acctUI(){const a=$('acct');if(!SB.url){a.hidden=true;return}a.hidden=fa
  const keep=a.querySelector('#lu')?.value||'';
  a.innerHTML=`<form id="lf"><label style="flex-direction:row;gap:6px;align-items:center">username<input id="lu" autocomplete="username" autocapitalize="none" value="${keep.replace(/[^a-z0-9]/g,'')}"></label><label style="flex-direction:row;gap:6px;align-items:center">รหัสผ่าน<input id="lp" type="password" autocomplete="current-password"></label><button type="submit">เข้าสู่ระบบ</button><span class="${acctErr?'err':''}">${acctMsg||'ต้องเข้าสู่ระบบก่อนจึงจะใช้แปลนได้'}</span></form>`;
  $('lf').onsubmit=ev=>{ev.preventDefault();const u=$('lu').value.trim().toLowerCase(),pw=$('lp').value;if(!/^[a-z0-9]{2,30}$/.test(u)||!pw){acctMsg='กรอก username (ตัวพิมพ์เล็กและตัวเลข) และรหัสผ่าน';acctErr=true;acctUI();return}doLogin(u,pw)}}
+// ---- ภาพ key / lead (คลิก / ลากหมุนได้) ----
+const vw={t:'L',k:1};
+const thetaOf=(t,k)=>((t==='L'?k-4:t==='U'?k-1:k+2)*22.5);
+(function vwInit(){
+ const cx=150,cy=150,ro=128,ri=74;let w='';
+ for(let k=1;k<=16;k++){const a0=((k-1)*22.5-11.25-90)*Math.PI/180,a1=((k-1)*22.5+11.25-90)*Math.PI/180,P=(r,a)=>`${(cx+r*Math.cos(a)).toFixed(1)} ${(cy+r*Math.sin(a)).toFixed(1)}`;
+  const am=((k-1)*22.5-90)*Math.PI/180,tx=cx+(ro+13)*Math.cos(am),ty=cy+(ro+13)*Math.sin(am)+4;
+  w+=`<path class="wedge${BANNED.includes(k)?' ban':''}" data-k="${k}" d="M${P(ri,a0)} L${P(ro,a0)} A${ro} ${ro} 0 0 1 ${P(ro,a1)} L${P(ri,a1)} A${ri} ${ri} 0 0 0 ${P(ri,a0)}Z"/><text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" font-size="11" fill="currentColor" opacity="${BANNED.includes(k)?.4:1}" pointer-events="none">${k}</text>`}
+ w+=`<g class="rot" id="vdot" pointer-events="none"><circle cx="150" cy="${150-(ro+ri)/2}" r="10" fill="var(--accent)"/></g>
+  <g class="rot" id="varrow" pointer-events="none"><line x1="150" y1="104" x2="150" y2="64" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"/><path d="M150 52 L141 70 L159 70Z" fill="var(--accent)"/></g>
+  <g class="ctr" pointer-events="none" text-anchor="middle" fill="currentColor"><text id="vc1" x="150" y="140" font-size="13" font-weight="700"></text><text id="vc2" x="150" y="161" font-size="15" font-weight="700"></text><text id="vc3" x="150" y="182" font-size="15" font-weight="700"></text></g>`;
+ $('vsvg').innerHTML=w;
+})();
+let vAng={a:0,d:0};
+const near=(prev,to)=>{const d=((to-prev)%360+540)%360-180;return prev+d};
+function vwUpdate(){
+ const {t,k}=vw,th=thetaOf(t,k),g=give(t,k),kk=(k-1)*22.5;
+ vAng.d=near(vAng.d,kk);vAng.a=near(vAng.a,th);
+ $('vdot').style.transform=`rotate(${vAng.d}deg)`;$('varrow').style.transform=`rotate(${vAng.a}deg)`;
+ document.querySelectorAll('#vsvg .wedge').forEach(e=>e.classList.toggle('on',+e.dataset.k===k));
+ document.querySelectorAll('#vtabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));
+ $('vc1').textContent=(t==='L'?'LT':t==='R'?'RT':'UNI')+' key '+k;
+ $('vc2').textContent='H '+sg(g.h);$('vc3').textContent='V '+sg(g.v);
+ $('vsvg').setAttribute('aria-valuenow',k);$('vsvg').setAttribute('aria-valuetext',`${$('vc1').textContent} H ${sg(g.h)} V ${sg(g.v)}`);
+}
+function vwPick(k){if(k===vw.k)return;vw.k=k;$('vf').checked=false;vwUpdate()}
+const vwNearest=deg=>{let best=1,bd=999;for(const k of ALLK){const d=Math.abs(((deg-(k-1)*22.5)%360+540)%360-180);if(d<bd){bd=d;best=k}}return best};
+function vwPtr(e){const r=$('vsvg').getBoundingClientRect(),x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2);if(Math.hypot(x,y)<r.width*0.12)return;const deg=(Math.atan2(x,-y)*180/Math.PI+360)%360;vwPick(vwNearest(deg))}
+let vDrag=false;
+$('vsvg').addEventListener('pointerdown',e=>{vDrag=true;try{$('vsvg').setPointerCapture(e.pointerId)}catch(x){}$('vsvg').focus({preventScroll:true});vwPtr(e);e.preventDefault()});
+$('vsvg').addEventListener('pointermove',e=>{if(vDrag)vwPtr(e)});
+['pointerup','pointercancel'].forEach(n=>$('vsvg').addEventListener(n,()=>{vDrag=false}));
+$('vsvg').addEventListener('keydown',e=>{const d=e.key==='ArrowRight'||e.key==='ArrowUp'?1:e.key==='ArrowLeft'||e.key==='ArrowDown'?-1:0;if(!d)return;e.preventDefault();const i=ALLK.indexOf(vw.k);vwPick(ALLK[(i+d+ALLK.length)%ALLK.length])});
+document.querySelectorAll('#vtabs button').forEach(b=>b.addEventListener('click',()=>{vw.t=b.dataset.t;$('vf').checked=false;vwUpdate()}));
+$('vf').addEventListener('change',()=>{if($('vf').checked&&window.__next){vw.t=window.__next.t;vw.k=window.__next.k;vwUpdate()}});
+function vwFollow(p){if(!p||p.t==='S')return;window.__next={t:p.t,k:p.k};if($('vf').checked){vw.t=p.t;vw.k=p.k;vwUpdate()}}
+vwUpdate();
+
+// ---- Articulation jack ----
+const artL=()=>[parseFloat($('al1').value)||5.08,parseFloat($('al2').value)||4.96];
+function artRadius(al,L1,L2){const a=Math.abs(al)*Math.PI/180;if(a<1e-9)return Infinity;return Math.sqrt(L1*L1+L2*L2+2*L1*L2*Math.cos(a))/(2*Math.sin(a))}
+function artAngle(R,L1,L2){if(!isFinite(R)||R<=0)return 0;let lo=1e-7,hi=1.5;for(let i=0;i<70;i++){const m=(lo+hi)/2;artRadius(m*180/Math.PI,L1,L2)>R?lo=m:hi=m}return (lo+hi)/2*180/Math.PI}
+// articulation อยู่ข้างหน้าริงที่กำลังประกอบ (ประกอบใน rear body) ประมาณ ad เมตร จึงดูโค้งที่ตำแหน่งนั้น ไม่ใช่โค้งของริงที่ประกอบ
+const artAD=()=>parseFloat($('ad').value)||7.3;
+function artRing(r){const b=RK(),last=ROUTE[b].last;let pos=r.w/2+artAD(),j=r.n;while(j<last){const w=ringInfo(b,j).w;if(pos<=w)break;pos-=w;j++}return j}
+function artTxt(r){const [L1,L2]=artL(),j=artRing(r),q=j===r.n?r:ringInfo(RK(),j),out=[];
+ const ch=$('man')&&$('man').checked?r.ch:q.ch,cv=$('man')&&$('man').checked?r.cv:q.cv;
+ if(Math.abs(ch)>=0.05)out.push((ch>0?'ขวา ':'ซ้าย ')+artAngle(6300*q.w/Math.abs(ch),L1,L2).toFixed(2)+'°');
+ if(Math.abs(cv)>=0.05)out.push((cv>0?'คว่ำ ':'หงาย ')+artAngle(6300*q.w/Math.abs(cv),L1,L2).toFixed(2)+'°');
+ return (out.join(' / ')||'ตรง 0°')+' (TBM ≈ R'+j+')'}
+function artCalc(src){const [L1,L2]=artL();
+ if(src==='r'&&$('cr').value!==''){const R=+$('cr').value;$('ca').value=artAngle(R,L1,L2).toFixed(3)}
+ else if(src==='a'&&$('ca').value!==''){const R=artRadius(+$('ca').value,L1,L2);$('cr').value=isFinite(R)?R.toFixed(1):''}
+ const R=parseFloat($('cr').value),A=parseFloat($('ca').value);
+ $('cres').innerHTML=isFinite(R)&&R>0&&isFinite(A)?`รัศมีเลี้ยว <b>R ${R.toFixed(1)} m</b> ↔ มุม <b>${A.toFixed(3)}°</b> · lead ต่อริง (1.4 ม.) ≈ <b>${(6300*1.4/R).toFixed(1)} mm</b>`:'ใส่ R หรือมุมอย่างใดอย่างหนึ่ง อีกค่าคำนวณให้'}
+$('cr').addEventListener('input',()=>artCalc('r'));$('ca').addEventListener('input',()=>artCalc('a'));
+['al1','al2','ad'].forEach(i=>$(i).addEventListener('change',()=>{artCalc('r');render()}));
+function survey(){const v=['n1','e1','n2','e2','n3','e3'].map(i=>parseFloat($(i).value));if(v.some(x=>!isFinite(x))){$('sres').textContent='กรอกพิกัดครบทั้ง 3 จุดเพื่อคำนวณ';return}
+ const [n1,e1,n2,e2,n3,e3]=v,brg=(dn,de)=>{const d=Math.atan2(de,dn)*180/Math.PI;return d+(de<0?360:0)};
+ const d1=Math.hypot(n2-n1,e2-e1),d2=Math.hypot(n3-n2,e3-e2),d3=Math.hypot(n3-n1,e3-e1);
+ const ang=brg(n1-n2,e1-e2)-brg(n2-n3,e2-e3),cr=(n2-n3)*(e1-e2)-(e2-e3)*(n1-n2),R=Math.abs(cr)<1e-9?Infinity:d1*d2*d3/(2*Math.abs(cr));
+ $('sres').innerHTML=`Dist.1 <b>${d1.toFixed(3)}</b> m · Dist.2 <b>${d2.toFixed(3)}</b> m · มุม articulation <b>${ang.toFixed(3)}°</b> (${ang>0?'ขวา':ang<0?'ซ้าย':'ตรง'}) · รัศมีเลี้ยวของเครื่อง <b>${isFinite(R)?R.toFixed(1)+' m':'ตรง'}</b>`}
+['n1','e1','n2','e2','n3','e3'].forEach(i=>$(i).addEventListener('input',survey));
+survey();artCalc('r');
+
 acctUI();
+$('storewarn').hidden=storeOK;
 
 render();
 syncStart();
